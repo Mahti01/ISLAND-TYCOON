@@ -1,4 +1,4 @@
-import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js'
+import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=02'
 // Rig faces local -Z. Independent shins and forearms give each stride a planted phase.
 export function explorer(scene){
  let root=node(scene),hip=node(root,0,.68,0),body=node(hip),head=node(body,0,.69,-.036)

@@ -2,13 +2,14 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#44b8ee">
-<title>Island Tycoon • Novix</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<title>Island Tycoon v0.2 • Novix</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=02">
 </head><body>
 <canvas id="screen" aria-label="Трёхмерная игра Island Tycoon"></canvas>
 <main id="hud">
  <section id="left">
- <button class="plate" id="profile" aria-label="Персонаж и рюкзак"><span id="avatar"></span><span id="name">Novix<span id="lvl"></span></span><span class="meter"><i></i><b></b></span></button>
+ <button class="plate" id="profile" aria-label="Навыки персонажа"><span id="avatar"></span><span id="name">Novix<span id="lvl"></span></span><span class="meter"><i></i><b></b></span></button>
  <button class="plate" id="quest" aria-label="Задачи острова"></button>
+ <button id="mail" class="plate" aria-label="Рейсы капитана" hidden></button>
  </section>
  <div id="wallet"></div>
  <div id="nav">
@@ -17,14 +18,14 @@
  </div>
  <div id="pin"></div><div id="reticle" hidden></div>
  <div id="toast" role="status"></div>
- <div id="bottom"><div id="near"></div><div id="tools"></div></div>
+ <div id="bottom"><div id="work" hidden><span></span><i></i></div><div id="near"></div><div id="tools"></div></div>
  <div id="keys"><div><kbd>WASD</kbd> Движение</div><div><kbd>Shift</kbd> Бег &nbsp; <kbd>Пробел</kbd> Прыжок</div></div>
  <div id="look"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.1"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8m-7 0h14"/></svg> Вращай камеру мышью</div>
  <div id="stick"><i></i></div>
  <div id="buttons"><button id="jump" class="round plate" aria-label="Прыжок"></button><button id="action" class="round" aria-label="Взаимодействовать"></button></div>
  </main>
  <div id="veil" hidden><section role="dialog" aria-modal="true" id="panel" aria-labelledby="heading"><header><h2 id="heading"></h2><button id="close" class="round" aria-label="Закрыть"></button></header><div id="content"></div></section></div>
- <div id="start"><b>ISLAND <em>TYCOON</em></b><span>Загружаем остров…</span></div>
+ <div id="start"><b>ISLAND <em>TYCOON</em></b><span>Огни архипелага • v0.2</span></div>
  <script>window.addEventListener("error",e=>{const el=document.querySelector("#start span");if(el&&!document.querySelector("#start").hidden)el.textContent="Остров не загрузился. Обнови страницу."})</script>
- <script type="module" src="game.js"></script>
+ <script type="module" src="game.js?v=02"></script>
 </body></html>

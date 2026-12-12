@@ -1,13 +1,13 @@
 // Triangle rasterizer for browsers with no WebGL2 context. The same geometry,
 // transforms and depth rules are used for gameplay in either renderer.
 import * as T from './lib/three.js'
-import {coast,clamp} from './island.js'
+import {coast,clamp} from './island.js?v=02'
 const {min,max,abs,sqrt,floor,ceil,round,sin,cos}=Math
 const bufferColor=(r,g,b)=>0xff000000|(b<<16)|(g<<8)|r
 const channel=x=>min(255,round(255*Math.pow(max(0,x),.45)))
 const light=new T.Vector3(-23,39,19).normalize()
 const cache=new WeakMap()
-const M=1024,SS=M/88
+const M=1536,SS=M/150
 function prepare(m){
  let geom=m.geometry,old=cache.get(geom)
  if(old)return old
@@ -70,7 +70,7 @@ export function software(canvas){
  const ctx=canvas.getContext('2d',{alpha:false}),view=new T.Matrix4(),vp=new T.Matrix4(),sphere=new T.Sphere(),frustum=new T.Frustum()
  const sm=new Float32Array(M*M),fixed=new Float32Array(M*M),shore=new Float32Array(512*512),wave=new Float32Array(2048)
  for(let i=0;i<wave.length;i++)wave[i]=sin(i*Math.PI/1024)
- for(let z=0;z<512;z++)for(let x=0;x<512;x++)shore[z*512+x]=coast((x-256)*.21,(z-256)*.21)
+ for(let z=0;z<512;z++)for(let x=0;x<512;x++)shore[z*512+x]=coast((x-256)*.21,(z-180)*.239)
  const skyColor=new Uint32Array(500),waterColor=new Uint32Array(500)
  for(let i=0;i<500;i++){
  const a=clamp(sqrt(i/290)),d=clamp(i/380)
@@ -132,6 +132,30 @@ export function software(canvas){
  }
  }
  }
+ function beamGlow(beam,cam){
+ const point=x=>new T.Vector3(x,0,0).applyMatrix4(beam.matrixWorld).project(cam)
+ const center=point(0),x=hw*(center.x+1),y=hh*(1-center.y)
+ if(center.z<0||center.z>1||x<0||y<0||x>=w||y>=h)return
+ const d=new T.Vector3().setFromMatrixPosition(beam.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+ if(1/depth[floor(y)*w+floor(x)]<-d.z-1.6)return
+ const size=focal/-d.z
+ ctx.save();ctx.globalCompositeOperation='lighter'
+ for(const sign of [-1,1]){
+  const end=point(13*sign),dx=hw*(end.x+1)-x,dy=hh*(1-end.y)-y
+  const length=Math.hypot(dx,dy)
+  if(length<size||end.z>=1)continue
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx))
+  const fill=ctx.createLinearGradient(0,0,length,0)
+  fill.addColorStop(0,'rgba(255,215,119,.75)');fill.addColorStop(1,'rgba(255,210,61,0)')
+  ctx.fillStyle=fill;ctx.beginPath()
+  ctx.moveTo(0,-size*.3);ctx.lineTo(length,-size*1.52)
+  ctx.lineTo(length,size*1.52);ctx.lineTo(0,size*.3);ctx.fill();ctx.restore()
+ }
+ const glow=ctx.createRadialGradient(x,y,0,x,y,size*1.8)
+ glow.addColorStop(0,'#ffec93');glow.addColorStop(1,'#ffb30000')
+ ctx.fillStyle=glow;ctx.fillRect(x-2*size,y-2*size,4*size,4*size)
+ ctx.restore()
+ }
  function finish(cam){
  const e=cam.matrixWorld.elements,cx=e[12],cy=e[13],cz=e[14],stepX=e[0]/focal,stepZ=e[2]/focal,start=(.5-hw)/focal
  const speed=seaTime*365
@@ -143,7 +167,7 @@ export function software(canvas){
  const inv=depth[index]
  if(!inv&&sea<=.005){pix[index]=sky;continue}
  if(sea>inv&&sea>.005){
- const u=cx+vx/sea,v=cz+vz/sea,X=u/.21+256,Z=v/.21+256
+ const u=cx+vx/sea,v=cz+vz/sea,X=u/.21+256,Z=v/.239+180
  let c=-26
  if(X>0&&Z>0&&X<510&&Z<510){
  let i=(Z|0)*512+(X|0),tx=X%1,tz=Z%1
@@ -189,12 +213,15 @@ export function software(canvas){
  })
  baseDepth.set(depth);basePixels.set(pix);baseView.copy(cam.matrixWorld);cacheReady=true
  }else{depth.set(baseDepth);pix.set(basePixels)}
+ let beam
  scene.traverseVisible(o=>{
  if(!o.isMesh)return
+ if(o.userData.beam){beam=o;return}
  if(o.material.isShaderMaterial){if(o.material.uniforms.t)seaTime=o.material.uniforms.t.value;return}
  if(o.userData.hero)cast(o,sm)
  if(o.userData.hero||o.userData.dynamic)draw(o,cam)
  })
  finish(cam)
+ if(beam)beamGlow(beam,cam)
  }}
 }

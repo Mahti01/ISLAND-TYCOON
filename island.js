@@ -8,7 +8,11 @@ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const rand=(a,b)=>a+(b-a)*rnd(), pick=a=>a[Math.floor(rnd()*a.length)]
 const d=(x,z,a,b)=>hypot(x-a,z-b)
 export const site={x:4,z:-10},shop={x:-4.8,z:-10.6},mill={x:17,z:5}
+export const crossing={x:4,z:31.3},beacon={x:4,z:58}
+export const plans=[{x:8,z:-19,name:'Водопад'},{x:27,z:-4,name:'Восточный склон'},{x:-5,z:20,name:'Южная роща'}]
 export function coast(x,z){
+ if(z>=37)return 15-hypot((x-4)*.79,z-55)+.65*cos(x*.59-z*.31)+.75*sin(z*.49)
+
  let r=hypot((x-8)*1.13,z+3)
  let edge=36-r+1.25*sin(z*.44+x*.17)+1.2*sin(x*.34-z*.25)+1.3*sin(z*.21)
  return min(edge,hypot((x+27)*.96,(z+12)*.97)-23+.57*sin(z*.55)-.45*cos(x*.61),
@@ -16,6 +20,10 @@ export function coast(x,z){
 }
 export function ground(x,z){
  const c=coast(x,z), f=smooth(-1,7.8,c)
+ if(z>=37){
+  const high=2.1+.36*sin(x*.5+.28*z)+.27*cos(z*.98)+1.2*smooth(8,15,abs(x-4))
+  return mix(max(-2,c*.235),mix(2.4,high,smooth(2,5,d(x,z,4,58))),f)
+ }
  let hill=1.48+.21*sin(x*.65+z*.23)*cos(.44*z)+.27*sin(z*.48+x*.25)+.07*sin(1.7*x-.67*z)
  hill+=smooth(8,19,x)*(1.3+1.3*cos(.33*z-.2*x)) + smooth(8,18,z)*(1.9+1.2*sin(x*.27))
  hill=mix(hill,1.76,1-smooth(3.35,6.6,max(abs(x-site.x),abs(z-site.z))))
@@ -23,10 +31,19 @@ export function ground(x,z){
  return mix(max(-2,c*.235),hill,f)
 }
 export function pier(x,z){return abs(z-shop.z)<1.77 && x>-13.85&&x<-1.12}
-export function floor(x,z){return pier(x,z)?max(.94,ground(x,z)):ground(x,z)}
+let linked=false
+export function connectCape(on){linked=on}
+export const onBridge=(x,z)=>linked&&abs(x-4)<1.53&&z>30.8&&z<46.7
+export const deckHeight=z=>mix(2.45,2.13,clamp((z-31)/15))+.39*sin(clamp((z-31)/15)*PI)
+export function floor(x,z){
+ if(onBridge(x,z))return max(deckHeight(z),ground(x,z))
+ return pier(x,z)?max(.94,ground(x,z)):ground(x,z)}
 const pathSegments=[[0,8,-.25,4],[-.25,4,.4,.7],[.4,.7,0,-3.6],[0,-3.6,-1.7,-8],[-1.7,-8,-3.6,-10.65],[0,-3.6,4.2,-6.8],[4.2,-6.8,4,-10],[.4,.7,6,2.9],[6,2.9,10,5],[10,5,17,5],[4,-9,7,-14],[7,-14,9,-18],[0,8,-3,14],[-3,14,-4,19]]
-export function trail(x,z){
- let l=99
+// Separate old spawn trails from new roads to keep the 0.1 resource IDs.
+function trailForSpawn(x,z){return trail(x,z,true)}
+export function trail(x,z,original=false){
+ if(z>=37)return abs(x-4+.7*sin(z*.6))
+ let l=!original&&z>18?hypot(x-4,max(0,22-z)):99
  for(const [a,b,c,e] of pathSegments){
  let dx=c-a,dz=e-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
  l=min(l,(x-a-dx*t)**2+(z-b-dz*t)**2)
@@ -77,11 +94,12 @@ export function bake(group){
  group.clear();return tris(group,p,colors)
 }
 const sand=col(0xffdb91), dune=col(0xffedb5),grass=col(0x9acd43),grass2=col(0x58b643)
-function makeLand(parent){
- const g=new T.PlaneGeometry(90,86,222,212);g.rotateX(-PI/2);g.translate(6,0,-3)
+function makeLand(parent,south=false){
+ const g=south?new T.PlaneGeometry(48,38,103,84):new T.PlaneGeometry(90,86,222,212)
+ g.rotateX(-PI/2);g.translate(south?4:6,0,south?55:-3)
  const pos=g.attributes.position,colors=[]
  for(let i=0;i<pos.count;i++){
- let x=pos.getX(i)+rand(-.089,.089),z=pos.getZ(i)+rand(-.089,.089),h=ground(x,z),c=coast(x,z),l=trail(x,z)
+ let x=pos.getX(i)+rand(-.089,.089),z=pos.getZ(i)+rand(-.089,.089),h=(south?z<37:z>37)?-2:ground(x,z),c=coast(x,z),l=trail(x,z)
  let noise=sin(x*1.67+cos(z*2))*cos(z*1.7+sin(x))*.33+sin(x*.87-z)*.2+rand(-.21,.21)
  let a=smooth(2.8,4.1,c+noise)*smooth(1,1.63,l+noise*.65)
  let tint=sand.clone().lerp(dune,.5+.28*sin(z*1.38+x*.7)).lerp(grass.clone().lerp(grass2,.44+.29*cos(x*.67+sin(z))+.19*sin(z*1.4)+noise*.31),a)
@@ -95,7 +113,7 @@ function makeLand(parent){
 function ocean(scene){
  const geometry=new T.PlaneGeometry(128,128,200,200);geometry.rotateX(-PI/2)
  const a=geometry.attributes.position,shore=[]
- for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i);x+=Math.sign(x)*max(0,abs(x)-45)*4;z+=Math.sign(z)*max(0,abs(z)-45)*4;a.setXYZ(i,x,0,z);shore.push(max(coast(x,z),7-hypot(x+14,z+54),9-hypot(x-22,z+53)))}
+ for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i)*1.25;x+=Math.sign(x)*max(0,abs(x)-45)*4;z+=Math.sign(z)*max(0,abs(z)-73)*14;a.setXYZ(i,x,0,z);shore.push(max(coast(x,z),7-hypot(x+14,z+54),9-hypot(x-22,z+53)))}
  geometry.setAttribute('shore',new T.Float32BufferAttribute(shore,1))
  const mat=new T.ShaderMaterial({uniforms:{t:{value:0}},vertexShader:`
  uniform float t; attribute float shore; varying vec3 v;varying float c;
@@ -366,7 +384,7 @@ export function structure(scene,type,built){
 export function world(scene){
  const resources=[],obstacles=[],birds=[]
  const clouds=sky(scene),t=ocean(scene),statics=node(scene),flowers=node(scene)
- makeLand(scene);seed=3428187927 // Keep resource IDs stable when terrain resolution changes.
+ makeLand(scene);makeLand(scene,true);seed=3428187927 // Keep resource IDs stable when terrain resolution changes.
  cliffs(statics,obstacles);wharf(statics);vista(statics)
  const boats=[boat(scene,-13.1,-19,.28,1.12),boat(scene,-27,22,-.38,1.4),boat(scene,54,-8,1.27,1.7)]
  obstacles.push({x:shop.x,z:shop.z,r:1.04},{x:-9.29,z:-11.6,r:1.4})
@@ -374,10 +392,16 @@ export function world(scene){
  let g=node(scene,x,ground(x,z)-.028,z),r=.35
  if(type=='palm'){palm(g,s,angle,lean);r=.27*s/5}
  if(type=='tree'){broadleaf(g,s);r=s*.08}
- if(type=='rock'){deposit(g,s);r=.66*s}
+ if(z>37&&type=='tree'){
+  for(let i=0;i<8;i++)ball(g,i%2?0xffab30:0xff6239,cos(i*2.4)*s*.23,s*(.63+.04*sin(i)),sin(i*2.4)*s*.23,.21)
+ }
+ if(type=='rock'){
+  deposit(g,s);r=.66*s
+  if(z>37)for(let k of [-1,1])cyl(g,0x3cdedb,k*.29,s*.98,0,.03,.19,.67,5).rotation.z=-k*.48
+ }
  if(type=='log'){logs(g,s);g.rotation.y=angle;r=.39}
  bake(g)
- let o={id:resources.length,type,x,z,r,g,ready:0,scale:s,angle,lean}
+ let o={id:resources.length,type,south:z>37,x,z,r,g,ready:0,scale:s,angle,lean}
  resources.push(o);obstacles.push(o)
  }
  add('log',-1.92,1.95,1,-.53);add('rock',2.92,1.59,1.18)
@@ -388,13 +412,24 @@ export function world(scene){
  add('rock',-1.13,-13.75,1.2);add('rock',5.1,5.9,1.33);add('tree',6.9,6.6,4.7);add('log',3.31,6.08)
  for(let i=0;i<320;i++){
  let x=rand(-23,39),z=rand(-27,31),c=coast(x,z)
- if(c<1.38||trail(x,z)<2.16||d(x,z,site.x,site.z)<5||d(x,z,mill.x,mill.z)<5||x<8&&x>-10&&z>-18&&z<10||obstacles.some(o=>d(x,z,o.x,o.z)<o.r+2.25))continue
+ if(c<1.38||trailForSpawn(x,z)<2.16||d(x,z,site.x,site.z)<5||d(x,z,mill.x,mill.z)<5||x<8&&x>-10&&z>-18&&z<10||obstacles.some(o=>d(x,z,o.x,o.z)<o.r+2.25))continue
  if(c<4.2||rnd()<.29)add('palm',x,z,rand(3.9,6.5),rand(0,TAU),rand(.44,1.72))
  else if(rnd()<.48)add('tree',x,z,rand(3.25,5.69))
  else if(rnd()<.74)add('rock',x,z,rand(.72,1.48))
  else add('log',x,z,1,rand(0,PI))
  }
+ const oldSeed=seed
+ for(let [x,z,type] of [[-5,49,1],[-1,46,2],[9,46,1],[15,49,2],[9,52,2],[0,52,0],[-8,54,1],[-2,56,2],[-9,60,2],[13,56,0],[19,56,1],[10,60,2],[16,61,1],[3,64,2],[8,65,0],[-2,63,0],[-5,59,1],[0,67,1],[13,63,0],[8,55,1],[1,49,2]]){
+  add(['tree','palm','rock'][type],x,z,type==2?1.39:rand(4.4,6.1),rand(0,TAU))
+ }
  let pts=[],cs=[]
+ for(let i=0;i<1530;i++){
+  const x=rand(-15,23),z=rand(41,70)
+  if(coast(x,z)<2.9||trail(x,z)<1.45||d(x,z,beacon.x,beacon.z)<3)continue
+  sprout(pts,cs,x,ground(x,z),z,rand(.26,.65),i%9==0)
+  if(i%36==0)bloom(flowers,x,ground(x,z),z,.17)
+ }
+ seed=oldSeed
  for(let i=0;i<8900;i++){
  let x=rand(-24,40),z=rand(-31,32),c=coast(x,z),l=trail(x,z),y=ground(x,z)
  if(c<.12||d(x,z,site.x,site.z)<3.15||d(x,z,mill.x,mill.z)<3.2)continue
@@ -436,6 +471,6 @@ export function world(scene){
  w[0].rotation.z=.34*sin(time*4+i);w[1].rotation.z=-w[0].rotation.z
  })
  }
- return {resources,obstacles,animate}
+ return {resources,obstacles,animate,boats}
 }
 

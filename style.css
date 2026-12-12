@@ -73,7 +73,7 @@ kbd{font:900 13px Nunito;color:white;padding:2px 7px;border-radius:6px;border:1p
 #panel header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #close{background:#ffffff1a;width:38px;height:38px;flex:none}
 h2{font-size:25px;margin:0;color:var(--gold)}
-#content{display:grid;gap:12px;margin-top:16px;line-height:1.42;font-weight:700}
+#content{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:16px;line-height:1.42;font-weight:700}
 #content p{margin:0}
 #content button,.row{border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#ffffff14;font-weight:900;text-align:left}
 #content button:disabled{opacity:.54;cursor:default}
@@ -147,4 +147,106 @@ h2{font-size:25px;margin:0;color:var(--gold)}
 @media(max-height:720px) and (orientation:portrait){
  #near{bottom:calc(100% + 10px)}
  #near button{max-width:156px;white-space:normal;font-size:13px}
+}
+
+/* Journal and production */
+#profile.hasPoint::after,#mail.available::after{content:"+";display:grid;place-items:center;position:absolute;right:-5px;top:-5px;border:2px solid #fff4bb;border-radius:50%;width:21px;height:21px;background:#ffb521;color:#59320e;font-size:19px;line-height:1;text-shadow:none}
+#quest .qnumber{color:#c4e6ee;font-size:12px;letter-spacing:.05em}
+#quest em{font-style:normal}
+#quest .phase{font-weight:700;color:#d4f7f8;font-size:14px}
+#quest strong{font-size:17px}
+#quest strong svg{width:26px;height:26px}
+#mail{position:relative;padding:6px 13px 6px 8px;gap:7px;border-radius:25px;font-size:15px}
+#mail.available::after{content:'';width:11px;height:11px;top:-1px;right:-1px}
+#work{background:#102e41e6;position:absolute;bottom:calc(100% + 17px);width:170px;height:32px;border:2px solid #fff8;border-radius:24px;overflow:hidden;text-align:center;box-shadow:0 2px 6px #17364b55}
+#work i{display:block;background:linear-gradient(#47dcae,#159a89);height:100%;border-radius:24px}
+#work span{position:absolute;inset:0;line-height:28px;font-size:14px}
+#work:not([hidden])+#near{visibility:hidden}
+#content .items .plate{border-radius:24px;gap:3px;padding:3px 9px 3px 4px;box-shadow:none;background:#0b283d60}
+#panel{padding:0 19px 19px;overscroll-behavior:contain}
+#panel header{position:sticky;top:0;padding:16px 0 11px;background:linear-gradient(#205169 82%,#20516900);z-index:1}
+#panel button{touch-action:pan-y}
+#content{margin-top:5px;gap:11px}
+#content p{font-size:16px}
+#content button{line-height:1.26;min-height:44px}
+#content button.primary:disabled{background:#fffffe26;box-shadow:none;color:white;opacity:.8}
+#content .sectionLabel,.listLine,.reward,.capacity>div,.storyLead,.ledger>div{display:flex;align-items:center;gap:9px}
+#content .sectionLabel{font-weight:900;color:#ffdd73;font-size:18px}
+#content .ledger{border-radius:15px;background:#0e2d44b8;padding:3px 13px;font-size:15px}
+.ledger>div{min-height:42px}
+.ledger>div+div{border-top:1px solid #ffffff22}
+.ledger span{margin-left:auto;font-weight:900}
+.ledger b{width:69px;text-align:right;font-size:14px;color:#b9dbe5}
+.reward,.listLine,.capacity>div{justify-content:space-between;font-size:15px}
+#content .reward{font-size:14px;flex-wrap:wrap}
+.stageRail,.stamps{display:flex;gap:6px}
+.stageRail i{height:6px;border-radius:6px;background:#092e44;flex:1}
+.stageRail i.filled{background:#56e4ba}
+.storyLead{background:#123a50;border-radius:15px;padding:11px 14px;gap:13px}
+#content .storyLead svg{width:44px;height:44px}
+#content h3{margin:0;font-size:20px;line-height:1.2}
+#content .skill{flex:1}
+#content .skill small{display:block;text-align:left;font-weight:700}
+.capacity>i{background:#0e293d;display:block;margin-top:8px;height:9px;border-radius:6px;overflow:hidden}
+.capacity em{display:block;height:100%;background:#56e4ba}
+.chapters{margin:0;padding:0;list-style:none}
+.chapters li{display:flex;align-items:center;gap:12px;color:#b1c9d6;padding:7px;border-radius:12px}
+.chapters li.active{color:var(--gold);background:#ffffff16}
+.chapters li.complete{color:#7eeab9}
+.chapters i,.stamps i{font-style:normal;display:grid;place-items:center;border:2px solid #ffffff33;background:#103448;border-radius:50%;aspect-ratio:1;font-weight:900;width:30px}
+.stamps i{flex:1}
+.stamps i.sealed,.chapters .complete i{color:#103349;background:#7decc8}
+.stamps i.today,.chapters .active i{color:var(--gold);border-color:var(--gold)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.legend span{display:flex;gap:7px;align-items:center;font-size:14px}
+#content #large{max-height:53dvh;width:auto;max-width:100%;justify-self:center}
+@media(max-width:700px),(max-height:550px){
+ #quest strong{font-size:14px;gap:4px}
+ #quest strong svg{width:21px;height:21px}
+ #quest .qnumber,#quest .phase{font-size:12px;letter-spacing:0}
+ #mail{font-size:13px;padding:4px 11px 4px 7px}
+ #mail svg{width:20px;height:20px}
+ #panel{padding:0 14px 14px}
+ #content .ledger{padding:3px 9px}
+ #content .reward{gap:4px}
+ #content .items{font-size:14px;gap:5px}
+ #content .items svg{width:23px;height:23px}
+ #toast{top:calc(var(--T) + 211px);max-width:94vw;padding:6px 11px;font-size:14px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #toast{top:calc(var(--T) + 42px);max-width:46vw;font-size:13px}
+ #quest .qnumber{display:none}
+ #work{bottom:calc(100% + 6px)}
+ #mail{font-size:12px}
+ #panel{width:min(510px,94vw)}
+ #content #large{max-height:68dvh}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #work{bottom:calc(100% + 152px)}
+ #left{gap:7px}
+ #quest{width:min(166px,46vw)}
+ #quest .phase{line-height:1.2}
+ #quest span{gap:3px;font-size:13px}
+ #quest span svg{margin:0 2px}
+ #profile.hasPoint::after{top:-6px;right:-5px;width:17px;height:17px;font-size:15px}
+}
+@media(max-height:720px) and (orientation:portrait){
+ #work{bottom:calc(100% + 10px)}
+ #toast{top:calc(var(--T) + 179px);max-width:78vw}
+}
+@media(max-width:380px){
+ #profile{width:140px;padding-left:44px}
+ #avatar{width:46px;height:46px}
+ #wallet span{font-size:13px;gap:2px;padding:0 6px 0 0;min-width:37px}
+ #wallet svg{width:22px}
+ #quest{width:147px}
+ #content p{font-size:15px}
+ #content .sectionLabel{font-size:16px}
+ .ledger>div{font-size:14px;gap:5px}
+}
+#hud.panorama{visibility:hidden}
+@media(max-height:375px) and (orientation:landscape){
+ #quest .phase{display:none}
+ #left{gap:4px}
+ #mail{position:absolute;top:50px;left:168px}
 }
