@@ -294,3 +294,33 @@ h2{font-size:25px;margin:0;color:var(--gold)}
  #content button{font-size:14px;padding:9px}
 }
 .crew-key{display:flex;justify-content:space-around;font-size:14px;font-weight:900;padding:6px;border-radius:12px;background:#0a2b3d90}
+
+/* Fishing and island travel */
+#nav{align-items:flex-start}
+#fish svg{width:75%;height:75%}
+#waterUI{position:fixed;inset:0;pointer-events:none;display:grid;justify-items:center;align-content:start;padding:var(--T) 10px var(--B)}
+#waterUI button{pointer-events:auto}
+#endCast{position:absolute;right:var(--R);top:var(--T)}
+#dockTitle{padding:10px 20px;border-radius:28px;color:var(--gold);font-size:17px}
+#angler{position:absolute;bottom:calc(var(--B) + 10px);width:min(360px,92vw);text-align:center;padding:13px 15px 15px;border-radius:24px;display:grid;gap:10px}
+#bite{font-size:19px}
+#hooktime{height:8px;overflow:hidden;border-radius:8px;background:#0b283b}
+#hooktime i{display:block;height:100%;border-radius:8px;background:#52fcd0}
+#pull{width:100%;border-radius:15px;background:#305d73;box-shadow:0 3px #082b3d;color:#dcf4fa;min-height:49px;font-size:19px}
+#angler.strike{border-color:#72ffca}
+#angler.strike #bite{color:#8cffbd}
+#angler.strike #pull{background:linear-gradient(#ffde60,#ffaf18);color:#4b3316;box-shadow:0 3px #b46412}
+.net{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.net>div{border-radius:13px;padding:8px 0 6px;background:#0e2e43aa;display:grid;place-items:center;gap:2px}
+.net b{font-size:17px}
+.catch-row{display:flex;align-items:center;gap:13px;padding:7px 12px;border-radius:13px;background:#0f3046aa}
+.catch-row b{margin-left:auto;color:var(--gold)}
+.catch-row.mystery svg{filter:grayscale(1);opacity:.45}
+.c0{--scale:#92bcd4;--fin:#d3d8ed}.c1{--scale:#ff7f55;--fin:#d23629}.c2{--scale:#b992ff;--fin:#6686e7}.c4{--scale:#ffca23;--fin:#ee6c15}.c5{--scale:#ef7e16;--fin:#ffd842}
+@media (max-height:550px) and (orientation:landscape){
+ #angler{grid-template-columns:1fr 120px;width:min(460px,92vw);padding:8px 14px;gap:3px 13px;bottom:var(--B)}
+ #pull{grid-area:1/2/3/3;min-height:42px}
+ #bite{font-size:16px}
+ #dockTitle{font-size:15px;padding:6px 15px}
+}
+@media(max-width:355px){#dockTitle{font-size:14px;padding:8px 10px}}

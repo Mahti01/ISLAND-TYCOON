@@ -5,7 +5,7 @@ import * as v from '../village.js'
 import {activeLots} from '../plaza.js'
 import {villagers} from '../villagers.js'
 import * as T from '../lib/three.js'
-import {floor,coast,world as island} from '../island.js?v=03'
+import {floor,coast,world as island} from '../island.js?v=04'
 
 const home=()=>({...p.fresh(),home:true,coin:500})
 const saved=s=>p.upgradeSave(JSON.parse(JSON.stringify(s)))
@@ -13,13 +13,13 @@ const saved=s=>p.upgradeSave(JSON.parse(JSON.stringify(s)))
 test('0.2 players keep their old chapter, deliveries, perks, stamps and production',()=>{
  const original={...home(),mill:true,orders:5,tent:true,intro:true,version:2,stamps:5,day:'2026-12-10',milled:9,bag:2,
   stages:{crossing:1},paid:{crossing:{wood:17,rock:0,coin:0}},perks:{legs:2}}
- delete original.town
+ delete original.town;delete original.sea
  const s=saved(original)
  assert.equal(p.current(s),'crossing')
  assert.equal(p.request(s,'crossing').due.wood,31)
  assert.equal(p.capacity(s),32)
  for(const k in original)if(k!=='version')assert.deepEqual(s[k],original[k])
- assert.equal(s.version,3)
+ assert.equal(s.version,4)
  assert.equal(v.rank(s),1)
  assert.equal(v.population(s),0)
  assert.deepEqual(saved(s),s)

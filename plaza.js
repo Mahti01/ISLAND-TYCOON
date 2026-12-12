@@ -1,5 +1,5 @@
-import {ball,box,cyl,stick,node,ground,sin,cos,PI} from './island.js?v=03'
-import {square} from './village.js?v=03'
+import {ball,box,cyl,stick,node,ground,sin,cos,PI} from './island.js?v=04'
+import {square} from './village.js?v=04'
 const wood=0x9b5231,oak=0xd68948,dark=0x603926,cream=0xffefbf,
  blue=0x197695,aqua=0x4bd5d3,red=0xe9432c,gold=0xffba24,green=0x45ae56
 

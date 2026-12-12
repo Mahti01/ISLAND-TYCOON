@@ -1,13 +1,17 @@
-import * as V from './village.js?v=03'
-import {villagers} from './villagers.js?v=03'
-import {activeLots} from './plaza.js?v=03'
-import {villagePanel,villageSummary} from './village-ui.js?v=03'
-import {landmarks} from './landmarks.js?v=03'
-import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=03'
+import * as C from './coast.js?v=04'
+import {coastMenu,net} from './coast-ui.js?v=04'
+import {coastLots,equipment} from './harbor.js?v=04'
+import {eastBridge,connectEast} from './island.js?v=04'
+import * as V from './village.js?v=04'
+import {villagers} from './villagers.js?v=04'
+import {activeLots} from './plaza.js?v=04'
+import {villagePanel,villageSummary} from './village-ui.js?v=04'
+import {landmarks} from './landmarks.js?v=04'
+import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=04'
 import * as T from './lib/three.js'
-import {icon} from './icons.js?v=03'
-import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=03'
-import {explorer} from './hero.js?v=03'
+import {icon} from './icons.js?v=04'
+import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=04'
+import {explorer} from './hero.js?v=04'
 const $=s=>document.querySelector(s), set=(id,fn)=>$(id).onclick=fn
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const canvas=$('#screen'),scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,220)
@@ -17,8 +21,8 @@ try{
  if(raw){
   const parsed=JSON.parse(raw)
   state=upgradeSave(parsed)
-  const backup=key+(parsed?.version===2?'-v02-backup':'-backup')
-  if(parsed&&parsed.version!==3&&!localStorage.getItem(backup))localStorage.setItem(backup,raw)
+  const backup=key+(parsed?.version===3?'-v03-backup':parsed?.version===2?'-v02-backup':'-backup')
+  if(parsed&&parsed.version!==4&&!localStorage.getItem(backup))localStorage.setItem(backup,raw)
  }
 }catch{canSave=false}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
@@ -29,7 +33,7 @@ if(gl){
  renderer.shadowMap.autoUpdate=false
  renderer.outputColorSpace=T.SRGBColorSpace
 }else{
- const {software}=await import('./software.js?v=03');renderer=software(canvas)
+ const {software}=await import('./software.js?v=04');renderer=software(canvas)
 }
 const sun=new T.DirectionalLight(0xffefd8,2.18);sun.position.set(-23,39,19);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:110});sun.shadow.camera.updateProjectionMatrix()
@@ -45,6 +49,8 @@ ctx.fillStyle=grad;ctx.fillRect(0,0,64,64)
 const shade=new T.Mesh(new T.PlaneGeometry(1.48,1.02),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(shadowImg),depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
 scene.add(shade)
 const residents=villagers(scene,shade)
+const gear=equipment(scene,hero)
+let castLine=null,trip=null
 let buildings=[],panoramaTown=false,sleeping=false
 const townGoal=()=>state.town.track||state.beacon
 const inSquare=()=>dist(player.position,V.square)<=4.45
@@ -84,7 +90,8 @@ function spawn(){
 function replaceScenery(){
  scenery?.dispose()
  scenery=landmarks(scene,state)
- buildings=activeLots(state)
+ connectEast(C.built(state,'span'))
+ buildings=[...activeLots(state),...coastLots(state)]
  refreshShadow()
 }
 spawn()
@@ -98,7 +105,7 @@ function resize(){
 }
 addEventListener('resize',resize);resize()
 const bar=[['axe','Топор'],['pick','Кирка'],['hammer','Строительство'],['bag','Рюкзак'],['map','Карта']]
-for(let id of ['pause','camera','jump','close','town'])$('#'+id).innerHTML=icon(id)
+for(let id of ['pause','camera','jump','close','town','fish'])$('#'+id).innerHTML=icon(id)
 $('#avatar').innerHTML=icon('hero')
 $('#tools').innerHTML=bar.map(([name,label],i)=>'<button aria-label="'+label+'" class="slot" title="'+label+' ('+(i+1)+')">'+icon(name)+'<small>'+(i+1)+'</small></button>').join('')
 const slotEls=[...document.querySelectorAll('.slot')]
@@ -108,7 +115,7 @@ function select(i){
  if(i===3)return open('bag')
  if(i===4)return open('map')
  tool=held=i;actionTime=0;updateHUD()
- if(i==2){if(sites[target?.kind])open(target.kind);else open('quest')}
+ if(i==2){if(sites[target?.kind]||C.projects[target?.kind])open(target.kind);else open(C.projects[state.sea.pin]?state.sea.pin:'quest')}
  else if(target?.o&&fitting(target.o)==i)act()
  else notify(icon(bar[i][0])+bar[i][1],1)
 }
@@ -119,6 +126,7 @@ const inventory=()=>keysList.map(n=>'<span class="plate">'+icon(n)+'<b>'+state[n
 const items=(obj,plus=false)=>keysList.filter(k=>obj[k]).map(k=>'<span>'+icon(k)+(plus?'+':'')+obj[k]+'</span>').join('')
 const actualSite=k=>k==='home'&&!state.tent?'tent':k
 function waypoint(){
+ if(state.sea.pin)return C.locations[state.sea.pin]
  if(townGoal())return V.square
  const g=current(state)
  if(g=='plans'){
@@ -170,13 +178,18 @@ function updateHUD(){
   $('#quest').setAttribute('aria-label','Развитие поселения')
  }else $('#quest').setAttribute('aria-label','Задачи острова')
  $('#town').classList.toggle('available',V.crew.some((_,i)=>V.ready(state,i)||!V.canJoin(state,i)))
+ if(state.sea.pin){
+  const q=C.locations[state.sea.pin]
+  $('#quest').innerHTML='<div class="qnumber">Путь отмечен</div><strong>'+icon(q.icon)+q.title+'</strong><span>Открыть подробности</span>'
+  $('#quest').setAttribute('aria-label',q.title)
+ }
  $('#mail').hidden=!state.orders
  $('#mail').innerHTML=icon('ship')+'Рейсы '+state.stamps+'/7'
  $('#mail').classList.toggle('available',dailyReady(state))
  slotEls.forEach((b,i)=>b.classList.toggle('active',tool==i))
  $('#reticle').hidden=!first;pinTarget=null
 }
-function fitting(o){return o.type=='rock'?1:0}
+function fitting(o){return ['rock','ore','amber'].includes(o.type)?1:0}
 function nearest(){
  const p=player.position
  let answer=null,range=3.2
@@ -200,7 +213,7 @@ function nearest(){
   let score=r-front*.45
   if(score<range){
    range=score
-   answer={kind:'item',o,text:o.type=='log'?'Взять брёвна':o.type=='rock'?'Добыть камень':'Срубить дерево',img:bar[fitting(o)][0]}
+   answer={kind:'item',o,text:C.specials.includes(o.type)?({ore:'Добыть медь',cedar:'Срубить кедр',amber:'Добыть янтарь'})[o.type]:o.type=='log'?'Взять брёвна':o.type=='rock'?'Добыть камень':'Срубить дерево',img:bar[fitting(o)][0]}
   }
  }
  if(inSquare()&&(!answer||range>.25)){
@@ -213,6 +226,15 @@ function nearest(){
     answer={kind:'member'+a.i,img:'people',text:'Поговорить · '+V.crew[a.i].name}
     range=r
    }
+  }
+ }
+ for(const [k,q] of Object.entries(C.locations)){
+  if(!nearCoast(k)||k==='span'&&C.built(state,'span'))continue
+  if(k==='boat'&&nearCoast('shore'))continue
+  const score=dist(p,q)-3.39
+  if(score<range||k===state.sea.pin){
+   range=score
+   answer={kind:k,text:k==='reef'||k==='shore'?(C.built(state,'boat')?'Рыбалка и лодка':'Рыбачить'):q.title,img:q.icon}
   }
  }
  if(jobActive)answer={kind:'working',text:'Отменить',img:'close'}
@@ -242,7 +264,7 @@ function cancelWork(){
  }
 }
 function beginWork(o){
- if(!room(state))return open('bag')
+ if(!C.specials.includes(o.type)&&!room(state))return open('bag')
  const meta=work(state,o)
  jobActive={o,...meta,elapsed:0,hit:0}
  const p=player.position
@@ -250,7 +272,7 @@ function beginWork(o){
  held=tool=fitting(o)
  o.g.children[0].userData.dynamic=true
  $('#work').hidden=false
- $('#work span').textContent=o.type==='log'?'Сбор брёвен':meta.key==='rock'?'Добыча камня':'Рубка дерева'
+ $('#work span').textContent=C.specials.includes(o.type)?C.materials[o.type]:o.type==='log'?'Сбор брёвен':meta.key==='rock'?'Добыча камня':'Рубка дерева'
  $('#work i').style.width='0%'
  refreshShadow();updateHUD();nearest()
 }
@@ -262,7 +284,7 @@ function doWork(dt){
  const step=task.elapsed/period,frac=step%1
  $('#work i').style.width=min(100,step*100/hits)+'%'
  actionTime=.44*(1-frac)
- const wood=key==='wood',c=wood?0xe9a557:0xaab4bf
+ const wood=key==='wood'||key==='cedar',c=wood?0xe9a557:key==='amber'?0xffc900:key==='ore'?0xef7651:0xaab4bf
  o.g.rotation.z=sin(frac*TAU)*(wood?.03:.053)
  if(step<task.hit+1)return
  task.hit++
@@ -274,10 +296,11 @@ function doWork(dt){
  if(!result)return
  o.ready=state.gathered[o.id];o.g.visible=false
  tone(730,.19,.09)
- changed('+'+result.count+icon(key)+' &nbsp; +'+result.xp+' опыта'+(!room(state)?' · Рюкзак полон':''),result.levels)
+ changed('+'+result.count+icon(key)+' &nbsp; +'+result.xp+' опыта'+(!C.specials.includes(key)&&!room(state)?' · Рюкзак полон':''),result.levels)
 }
 function act(){
- if(modal)return
+ if(modal||trip)return
+ if(castLine)return hookFish()
  if(jobActive){cancelWork();nearest();return}
  nearest()
  if(!target){notify('Подойди к дереву, камню или постройке');return}
@@ -289,6 +312,7 @@ function act(){
   tone(760);changed('Чертёж '+state.plans.length+' из 3 · +15'+icon('coin'),gained)
   return
  }
+ if(target.kind==='shore'||target.kind==='reef')return C.built(state,'boat')?open(target.kind):startFish(target.kind)
  if(!target.o)return open(target.kind)
  beginWork(target.o)
 }
@@ -319,6 +343,124 @@ function give(k,stage){
  else if(k==='daily'&&state.stamps===7)open('daily')
 }
 
+const onSea=()=>castLine||trip
+function nearCoast(k){
+ const p=player.position,q=C.locations[k]
+ if(k==='shore'||k==='reef'||k==='boat'){
+  return pier(p.x,p.z)&&dist(q,p)<(k==='boat'?1.87:2.26)
+ }
+ return dist(q,p)<(k==='span'?3.57:3.49)
+}
+function pinCoast(k){
+ state.sea.pin=k
+ close();drawMap()
+ notify(k?'На карте · '+C.locations[k].title:'Снова показано текущее задание')
+}
+function enterWater(text){
+ close()
+ $('#hud').classList.add('panorama');$('#hud').inert=true
+ $('#waterUI').hidden=false
+ $('#dockTitle').textContent=text
+ $('#angler').hidden=!!trip;$('#endCast').hidden=!!trip
+ air=vY=0;speed=0;camY=camDist=null
+}
+function exitWater(){
+ castLine=null;trip=null
+ gear.showCast(null);shade.visible=true
+ $('#waterUI').hidden=true
+ $('#hud').classList.remove('panorama')
+ camY=camDist=null
+ player.rotation.y=yaw
+ hero.update(time,phase,0,false,0,held)
+ close();drawMap()
+}
+function startFish(k){
+ if(onSea()||!nearCoast(k))return
+ const t=C.cast(state,k)
+ if(!t)return
+ const q=C.locations[k]
+ castLine=t
+ if(state.sea.pin===k)state.sea.pin=''
+ player.position.set(q.x,floor(q.x,q.z),q.z)
+ enterWater(q.title)
+ player.rotation.y=k==='shore'?PI/2:PI
+ $('#angler').classList.remove('strike')
+ $('#bite').textContent='Следи за поплавком…'
+ $('#hooktime i').style.width='0%'
+ $('#pull').textContent='Подсечь'
+ tone(330,.16)
+}
+function hookFish(){
+ if(!castLine)return
+ const t=castLine,early=t.elapsed<t.bite
+ const result=C.hook(state,t)
+ exitWater()
+ if(!result){tone(190);notify(early?'Слишком рано! Дождись сигнала «Клюёт!»':'Рыба сорвалась. Попробуй ещё раз.');return}
+ const {id,qty,xp,bonus,first:newKind}=result
+ tone(690);tone(890,.17,.12)
+ changed(C.species[id][0]+' +'+qty+' '+icon('fish')+(bonus?' · Альбом собран! +350 мон.':newKind?' · Новый вид!':'')+' · +'+xp+' опыта',award(state,xp,bonus))
+}
+function embark(){
+ if(onSea()||!C.built(state,'boat')||!['shore','boat','reef'].some(nearCoast))return
+ const west=!nearCoast('reef')
+ trip={origin:west,west,elapsed:0,distance:0,arriving:false}
+ enterWater(west?'К Янтарному острову':'В бухту Новикса')
+ shade.visible=false;tone(310)
+}
+function land(){
+ const k=trip.origin?'reef':'shore',q=C.locations[k]
+ player.position.set(q.x,floor(q.x,q.z),q.z)
+ yaw=k==='reef'?0:-PI/2;pitch=.21
+ if([k,'boat'].includes(state.sea.pin))state.sea.pin=''
+ exitWater();notify(q.title);tone(610)
+}
+function stepWater(dt){
+ if(trip){
+  trip.elapsed+=dt
+  if(trip.elapsed>=3.8)return land()
+  trip.arriving=trip.elapsed>=1.9
+  trip.west=trip.arriving?!trip.origin:trip.origin
+  trip.distance=8*(trip.arriving?3.8-trip.elapsed:trip.elapsed)
+  hero.update(time,phase,0,false,0,-1)
+  return
+ }
+ const t=castLine
+ t.elapsed+=dt
+ if(t.elapsed>=t.end)return hookFish()
+ const biting=C.nibble(t)
+ if(biting&&!t.signal){
+  t.signal=true;tone(790,.13);tone(1090,.13,.11)
+  $('#angler').classList.add('strike');$('#bite').textContent='Клюёт!'
+  $('#pull').textContent='Подсечь!'
+ }
+ if(biting)$('#hooktime i').style.width=(t.end-t.elapsed)*100/(t.end-t.bite)+'%'
+ hero.update(time,phase,0,false,(1-clamp(t.elapsed/.39))*.41+(biting?.023*sin(time*17):0),3)
+}
+function waterView(){
+ player.visible=true
+ if(trip){
+  const b=gear.ferry.position
+  camera.position.set(b.x+(trip.west?1.5:5),b.y+3.01,b.z+(trip.west?5:-1))
+  camera.lookAt(b.x,b.y+1.24,b.z)
+ }else{
+  const west=castLine.place==='shore',p=player.position
+  camera.position.set(p.x+(west?4.15:3.47),p.y+3.8,p.z+(west?3.47:-4.15))
+  camera.lookAt(p.x+(west?-1.47:.18),p.y+.55,p.z+(west?.18:1.47))
+ }
+ camera.updateMatrixWorld()
+}
+function displayWorld(dt){
+ gear.sail(state,time,trip);gear.showCast(castLine,time)
+ if(!onSea()){follow(dt);mark();renderer.render(scene,camera);return}
+ waterView()
+ if(!trip){renderer.render(scene,camera);return}
+ const b=gear.ferry,point=player.position.clone(),a=player.rotation.y
+ player.position.copy(b.position);player.position.y+=.688
+ player.rotation.y=b.rotation.y
+ renderer.render(scene,camera)
+ player.position.copy(point);player.rotation.y=a
+}
+
 function resetInput(){
  cancelWork()
  keys={};turn=stick=null;joystick.x=joystick.z=0;dx=dz=0
@@ -339,6 +481,7 @@ function open(id){
  if(id=='pause'){
  title('Пауза')
  btn('Вернуться в игру',close,true)
+ btn('Рыбалка и стройки',()=>open('sea'))
  btn('Люди бухты · Поселение',()=>open('town'))
  btn('Дневник острова',()=>open('chapter'))
  btn('Управление',()=>open('help'))
@@ -347,7 +490,7 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v0.3<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v0.4<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
  title('Новая игра');p('Твои постройки, ресурсы и улучшения на острове будут удалены.')
  btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=fresh();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap()})
@@ -356,7 +499,7 @@ function open(id){
  p('<strong>Телефон</strong><br>Слева двигай джойстик. Для бега отклони его до края. Веди пальцем по миру, чтобы осмотреться. Двумя пальцами меняй расстояние до героя.')
  p('Жёлтая кнопка выполняет действие рядом с объектом. Кнопка со стрелкой отвечает за прыжок.')
  p('<strong>Компьютер</strong><br>WASD или стрелки — движение, Shift — бег, пробел — прыжок, E — действие. Вращай камеру с зажатой кнопкой мыши. Колёсико меняет расстояние.')
- p('V — сменить вид, B — рюкзак, M — карта, J — задание, P — навыки, N — поселение, Esc — пауза. Нажми действие один раз. Герой сам сделает серию ударов. Повторное нажатие или отход от цели отменяет добычу.')
+ p('V — сменить вид, B — рюкзак, M — карта, J — задание, P — навыки, N — поселение, F — рыбалка и стройки, Esc — пауза. Нажми действие один раз. Герой сам сделает серию ударов. Повторное нажатие или отход от цели отменяет добычу.')
  btn('В игру',close,true)
 
  }
@@ -396,7 +539,8 @@ function open(id){
    if(nearSite('shop'))btn('К торговцу',()=>open('shop'),true)
    else p('До торговца '+meters(shop)+'.')
   }
-  btn(icon('map')+'Карта острова',()=>open('map'))
+  btn(icon('fish')+'Рыбалка и стройки',()=>open('sea'))
+  btn(icon('map')+'Карта островов',()=>open('map'))
   btn(icon('town')+'Поселение',()=>open('town'))
   btn(icon('quest')+'Все задания главы',()=>open('chapter'))
   if(state.orders)btn(icon('ship')+'Рейсы капитана',()=>open('daily'))
@@ -409,6 +553,8 @@ function open(id){
   btn('Знакомство с жителями',()=>open('people'),true)
   btn('Поселение',()=>open('town'))
   btn('Продолжить первую главу',()=>guide(false))
+ }else if(id==='sea'||id==='album'||Object.hasOwn(C.locations,id)){
+  coastMenu(id,{s:state,open,close,add,title,btn,p,heading,changed,tone,near:nearCoast,meters,refresh:refreshTown,pin:pinCoast,fish:startFish,sail:embark})
  }else if(['town','people','supply','ranks','vwork'].includes(id)||id.startsWith('member')){
   villagePanel(id,{s:state,open,close,add,title,btn,p,heading,changed,tone,near:inSquare,meters,atPerson:nearWorker,
    refresh:refreshTown,celebrate:showTown,guide})
@@ -422,21 +568,24 @@ function open(id){
   btn('Текущее задание',()=>open('quest'),true)
   btn('Развитие поселения',()=>open('town'))
  }else if(id==='map'){
-  title('Карта острова')
+  title('Карта островов')
   add('<canvas width="620" height="760" id="large"></canvas>');drawMap(true)
   p('Золотое кольцо отмечает цель. Белая стрелка показывает направление взгляда.')
-  add('<div class="legend">'+[['town','Площадь'],['home','Лагерь'],['coin','Торговец'],['hammer','Стройка'],['chest','Чертёж'],['beacon','Маяк'],['rock','Камни']].map(([k,t])=>'<span>'+icon(k)+t+'</span>').join('')+'</div>')
+  add('<div class="legend">'+[['town','Площадь'],['home','Лагерь'],['coin','Торговец'],['hammer','Стройка'],['chest','Чертёж'],['beacon','Маяк'],['rock','Камни'],['fish','Рыбалка'],['ore','Медь'],['amber','Янтарь'],['cedar','Кедр']].map(([k,t])=>'<span>'+icon(k)+t+'</span>').join('')+'</div>')
   add('<div class="crew-key">'+V.crew.map(v=>'<span style="color:'+v.color+'">● '+v.name+'</span>').join('')+'</div>')
+  btn('Рыбалка и стройки',()=>open('sea'))
   btn('Поселение',()=>open('town'))
   btn('К заданию',()=>open(townGoal()?'town':'quest'))
  }else if(id==='bag'){
   title('Рюкзак')
   showItems()
+  add(net(state))
+  btn(icon('fish')+'Рыбалка и стройки',()=>open('sea'))
   const filled=state.wood+state.rock
   add('<div class="capacity"><div><b>Занято '+filled+' из '+cap()+'</b><span>Уровень '+(state.bag+1)+'</span></div><i><em style="width:'+min(100,filled/cap()*100)+'%"></em></i></div>')
   if(!room(state))p('Рюкзак полон. Отнеси ресурсы на стройку или торговцу. Материалы можно сдавать частями.')
   btn(icon('hero')+'Навыки <strong>'+points(state)+' очк.</strong>',()=>open('skills'),!!points(state))
-  p('Топор и кирка • Ур. '+(state.tool+1)+'<br>Обычная добыча даёт '+(3+state.tool)+' ед. На Южном мысе можно добыть '+(6+state.tool)+' ед. Брёвна дают 2 ед.')
+  p('Топор и кирка • Ур. '+(state.tool+1)+'<br>Обычная добыча даёт '+(3+state.tool+(C.built(state,'forge')?2:0))+' ед. На Южном мысе можно добыть '+(6+state.tool+(C.built(state,'forge')?2:0))+' ед. Брёвна дают 2 ед.')
   btn(icon('map')+'Посмотреть карту',()=>open('map'))
   for(let k of ['wood','rock'])if(state[k]>0)btn('Выбросить 1 ед. '+(k=='wood'?'дерева':'камня')+icon(k),()=>{state[k]--;save();updateHUD();open(id)})
  }else if(id==='skills'){
@@ -477,14 +626,19 @@ function open(id){
    if(state.orders)btn(icon('ship')+'Рейсы капитана <strong>'+state.stamps+'/7</strong>',()=>open('daily'))
   }
   btn(icon('axe')+'Улучшения',()=>open('upgrades'),current(state)==='tools')
-  heading('coin','Прямая продажа'+(saleBonus(state)?' · +'+saleBonus(state)+'%':''))
+  if(state.sea.fish)btn(icon('fish')+'Продать рыбу · '+state.sea.fish+' шт. <strong>+'+(state.sea.fish*8)+' мон.</strong>',()=>{
+   if(!nearSite('shop'))return
+   const earned=C.sellFish(state)
+   if(earned){tone(580);changed('+'+earned+' монет');open('shop')}
+  })
+  heading('coin','Дерево и камень'+(saleBonus(state)?' · +'+saleBonus(state)+'%':''))
   const trade=(w,r)=>{let value=sell(state,w,r);if(value){tone(620);changed('+'+value+icon('coin'));open(id)}}
   for(let k of ['wood','rock']){
    let w=k=='wood'?1:0,r=1-w
    btn(icon(k)+'Продать 1 <strong>+'+saleValue(state,w,r)+' мон.</strong>',()=>trade(w,r),false,!state[k])
   }
   const value=saleValue(state,state.wood,state.rock)
-  btn('Продать всё за '+value+' мон.',()=>trade(state.wood,state.rock),false,!value)
+  btn('Дерево и камень за '+value+' мон.',()=>trade(state.wood,state.rock),false,!value)
  }else if(id==='order'){
   title('Заказ порта')
   p('Выполнено заказов <strong>'+state.orders+'</strong>')
@@ -538,37 +692,47 @@ function open(id){
  }
 }
 
-const mapPic=document.createElement('canvas'),unit=6
+const mapPic=document.createElement('canvas'),unit=5.32
 mapPic.width=620;mapPic.height=760
-const mapX=x=>310+(x-6)*unit,mapZ=z=>380+(z-16)*unit
+const mapX=x=>310+(x-29)*unit,mapZ=z=>380+(z-16)*unit
 {
  const c=mapPic.getContext('2d')
  for(let j=0;j<760;j+=2)for(let i=0;i<620;i+=2){
-  let x=(i-310)/unit+6,z=(j-380)/unit+16,f=coast(x,z)
-  c.fillStyle=f< -4?'#199bbd':f< -1.4?'#2ac0cf':f<0?'#84e5e0':f<3.6||trail(x,z)<1.17?'#ffe39c':z>37?'#55b875':ground(x,z)>2.43?'#5baf4e':'#8acc5b'
+  let x=(i-310)/unit+29,z=(j-380)/unit+16,f=coast(x,z)
+  c.fillStyle=f< -4?'#199bbd':f< -1.4?'#2ac0cf':f<0?'#84e5e0':f<3.6||trail(x,z)<1.17?'#ffe39c':x>=45?'#a1a745':z>37?'#55b875':ground(x,z)>2.43?'#5baf4e':'#8acc5b'
   c.fillRect(i,j,2,2)
  }
  c.fillStyle='#986340';c.fillRect(mapX(-13.85),mapZ(shop.z-1.77),12.73*unit,3.54*unit)
+ c.fillRect(mapX(-13.1),mapZ(2.72),6.8*unit,2.86*unit)
+ c.fillRect(mapX(63.57),mapZ(18.79),2.86*unit,6.86*unit)
 }
 function drawMap(big=false){
  let el=$(big?'#large':'#radar'),c=el.getContext('2d'),n=el.width/2,h=el.height/2,p=player.position
- let scale=big?unit:7.6,ox=big?6:p.x,oz=big?16:p.z
+ let scale=big?unit:7.6,ox=big?29:p.x,oz=big?16:p.z
  let mx=x=>n+(x-ox)*scale,my=z=>h+(z-oz)*scale
  c.fillStyle='#199bbd';c.fillRect(0,0,n*2,h*2)
- c.drawImage(mapPic,mx(6-310/unit),my(16-380/unit),620*scale/unit,760*scale/unit)
+ c.drawImage(mapPic,mx(29-310/unit),my(16-380/unit),620*scale/unit,760*scale/unit)
  if(state.crossing){
   c.fillStyle='#a3572b';c.fillRect(mx(2.5),my(31),3*scale,16*scale)
   for(let i=0;i<16;i++){c.fillStyle='#ffc777';c.fillRect(mx(2.6),my(31+i),2.8*scale,.78*scale)}
  }
+ if(C.built(state,'span')){
+  c.fillStyle='#ffbc64';c.fillRect(mx(37),my(3.1),16.4*scale,3.2*scale)
+ }
  for(let r of resources)if(r.g.visible){
-  c.fillStyle=r.type=='rock'?'#757d89':r.type=='log'?'#b77134':'#308544'
+  c.fillStyle=r.type==='amber'?'#ffcd26':r.type==='ore'?'#bd5525':r.type==='cedar'?'#0c5d4c':r.type=='rock'?'#757d89':r.type=='log'?'#b77134':'#308544'
   c.beginPath();c.arc(mx(r.x),my(r.z),r.type=='rock'?5:4,0,TAU);c.fill()
  }
  const w=waypoint(),all=[shop,site,mill,V.square,state.crossing?beacon:crossing]
+ for(let k of ['shore','hut','span','forge','shoppe','mine','reef']){
+  if(k==='span'&&C.built(state,k))continue
+  if(!['shore','hut','span'].includes(k)&&!C.built(state,'span')&&!big)continue
+  all.push(C.locations[k])
+ }
  if(state.intro)plans.forEach((q,i)=>{if(!state.plans.includes(i))all.push(q)})
  if(big&&!state.crossing)all.push(beacon)
  for(let q of [...all.filter(q=>q!==w),w]){
-  let x=mx(q.x),y=my(q.z),r=big?16:18
+  let x=mx(q.x),y=my(q.z),r=q.title&&big?12:big?16:18
   if(!big&&hypot(x-n,y-n)>n-r){
    if(q!==w)continue
    let a=Math.atan2(y-n,x-n);x=n+(n-r-8)*cos(a);y=n+(n-r-8)*sin(a)
@@ -578,15 +742,18 @@ function drawMap(big=false){
    c.fillStyle='#103d51';c.beginPath();c.arc(0,0,r+8,0,TAU);c.fill()
    c.fillStyle='#ffda47';c.beginPath();c.arc(0,0,r+6,0,TAU);c.fill()
   }
-  c.fillStyle=q===V.square?'#116ba5':q==shop?'#ee9221':q==site?'#df633e':q==beacon?'#cb3b23':q.name?'#007986':'#78472b'
+  c.fillStyle=q.icon==='fish'?'#027592':q.title?'#ae531e':q===V.square?'#116ba5':q==shop?'#ee9221':q==site?'#df633e':q==beacon?'#cb3b23':q.name?'#007986':'#78472b'
   c.strokeStyle='white';c.lineWidth=2.8;c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.stroke()
   c.fillStyle='white'
-  if(q===V.square){
+  if(q.icon==='fish'){
+   c.beginPath();c.ellipse(2,0,7.3,4.7,0,0,TAU);c.fill()
+   c.beginPath();c.moveTo(-2,0);c.lineTo(-8,-5);c.lineTo(-8,5);c.fill()
+  }else if(q===V.square){
    c.fillRect(-10,-2,20,10);c.fillRect(-4,-7,8,7)
    c.fillStyle='#ffcb31';c.beginPath();c.moveTo(-8,-5);c.lineTo(0,-12);c.lineTo(8,-5);c.fill()
    c.fillStyle='#116ba5';c.fillRect(-2,1,4,7)
   }else if(q==site){c.fillRect(-8,-3,16,12);c.beginPath();c.moveTo(-12,-2);c.lineTo(0,-12);c.lineTo(12,-2);c.fill();c.fillStyle='#df633e';c.fillRect(-3,1,6,8)}
-  else if(q==mill||q==crossing){c.rotate(.65);c.fillRect(-2,-6,5,18);c.fillRect(-10,-9,21,8)}
+  else if(q==mill||q==crossing||q.title){c.rotate(.65);c.fillRect(-2,-6,5,18);c.fillRect(-10,-9,21,8)}
   else if(q===beacon){c.fillRect(-6,-4,12,14);c.fillRect(-8,-10,16,4)}
   else if(q.name){c.fillRect(-10,-8,20,5);c.fillRect(-10,-1,20,9)}
   else{c.beginPath();for(let i=0;i<10;i++){let a=PI*.2*i,r=i%2?6.6:13;c.lineTo(sin(a)*r,-cos(a)*r)}c.fill()}
@@ -600,8 +767,9 @@ function drawMap(big=false){
  }
  if(big){
   c.fillStyle='white';c.font='900 22px Nunito, sans-serif';c.textAlign='center'
-  c.fillText('Бухта Новикса',125,150)
-  c.fillText('Южный мыс',310,742)
+  c.fillText('Бухта Новикса',120,102)
+  c.fillText('Янтарный остров',493,137)
+  c.fillText('Южный мыс',191,707)
   c.fillText('С',583,36)
  }
  c.save();c.translate(mx(p.x),my(p.z));c.rotate(-yaw)
@@ -613,7 +781,7 @@ function mark(){
  let q=waypoint(),r=dist(player.position,q),pin=$('#pin')
  if(q!==pinTarget){
   pinTarget=q
-  pin.innerHTML='<i>'+icon(q===V.square?'town':q===shop?'coin':q===site?(state.tent?'home':'tent'):q===beacon?'beacon':q.name?'chest':'hammer')+'</i><span></span>'
+  pin.innerHTML='<i>'+icon(q.icon|| (q===V.square?'town':q===shop?'coin':q===site?(state.tent?'home':'tent'):q===beacon?'beacon':q.name?'chest':'hammer'))+'</i><span></span>'
  }
  v.set(q.x,floor(q.x,q.z)+(q===shop?3.7:q===beacon?6:3)+.12*sin(time*2.7),q.z).project(camera)
  pin.hidden=r<3.1||v.z>=1||v.z<=-1||Math.abs(v.x)>.92||v.y>.72||v.y<-.72
@@ -626,11 +794,12 @@ function refreshTown(){
  replaceScenery()
  for(const b of buildings){
   if(Math.abs(player.position.x-b.x)<b.hx+.26&&Math.abs(player.position.z-b.z)<b.hz+.26){
-   player.position.set(16,floor(16,16.9),16.9);air=vY=0;camY=camDist=null
+   player.position.set(b.x,floor(b.x,b.z+b.hz+.65),b.z+b.hz+.65);air=vY=0;camY=camDist=null
   }
  }
 }
 function guide(on){
+ state.sea.pin=''
  state.town.track=on;close();drawMap()
  notify(on?'Золотая метка ведёт на площадь':'Цель первой главы отмечена на карте')
 }
@@ -649,7 +818,9 @@ function endPanorama(){
 }
 function view(){first=!first;pitch=first?.08:.218;notify(first?'Вид от первого лица':'Вид от третьего лица',1.25);save();updateHUD()}
 function jump(){if(!modal&&air<=0&&vY==0){vY=6.5;tone(240,.12)}}
-set('#pause',()=>open('pause'));set('#close',close);set('#mini',()=>open('map'));set('#town',()=>open('town'));set('#quest',()=>open(townGoal()?'town':'quest'));set('#profile',()=>open('skills'));set('#mail',()=>open('daily'))
+set('#pause',()=>open('pause'));set('#close',close);set('#mini',()=>open('map'));set('#town',()=>open('town'));set('#quest',()=>open(state.sea.pin||(townGoal()?'town':'quest')));set('#profile',()=>open('skills'));set('#mail',()=>open('daily'))
+set('#fish',()=>open('sea'));set('#endCast',()=>{if(castLine)exitWater()});set('#pull',hookFish)
+$('#endCast').innerHTML=icon('close')
 set('#action',act);set('#camera',view);set('#jump',jump)
 $('#veil').onclick=e=>{if(e.target==$('#veil'))close()}
 document.addEventListener('keydown',e=>{
@@ -658,15 +829,22 @@ document.addEventListener('keydown',e=>{
  let k=e.code
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
  if(e.repeat)return
+ if(trip){if(k==='Escape')land();return}
+ if(castLine){
+  if(k==='Escape')exitWater()
+  if(k==='KeyE'||k==='Space')hookFish()
+  return
+ }
  if(k=='Escape')return modal?close():open('pause')
- if(modal){if(k=='KeyM'&&modal=='map'||k=='KeyB'&&modal=='bag'||k=='KeyJ'&&(modal=='quest'||modal=='town')||k=='KeyN'&&modal=='town'||k=='KeyP'&&modal=='skills')close();return}
+ if(modal){if(k==='KeyF'&&modal==='sea'||k=='KeyM'&&modal=='map'||k=='KeyB'&&modal=='bag'||k=='KeyJ'&&(modal=='quest'||modal=='town')||k=='KeyN'&&modal=='town'||k=='KeyP'&&modal=='skills')close();return}
  enableAudio();keys[k]=true
  if(k=='Space')jump()
  if(k=='KeyE')act()
  if(k=='KeyV')view()
  if(k=='KeyB')open('bag')
  if(k=='KeyM')open('map')
- if(k=='KeyJ')open(townGoal()?'town':'quest')
+ if(k=='KeyJ')open(state.sea.pin||(townGoal()?'town':'quest'))
+ if(k==='KeyF')open('sea')
  if(k=='KeyN')open('town')
  if(k=='KeyP')open('skills')
  if(/^Digit[1-5]$/.test(k))select(+k.slice(-1)-1)
@@ -706,6 +884,7 @@ stickEl.onpointermove=e=>{if(e.pointerId===stick)joystickAt(e)}
 stickEl.onpointerup=stickEl.onpointercancel=stickEl.onlostpointercapture=e=>{if(e.pointerId==stick){stick=null;joystick.x=joystick.z=0;$('#stick i').style.transform='none'}}
 function gap(){const [a,b]=taps.values();return hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
+ if(onSea())return
  if(panoramaUntil){endPanorama();return}
  if(modal)return
  canvas.setPointerCapture(e.pointerId);taps.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,at:time})
@@ -735,10 +914,12 @@ function move(dt){
  let k=1-Math.exp(-dt*19)
  dx=mix(dx,(cos(yaw)*x+sin(yaw)*z)*f,k);dz=mix(dz,(-sin(yaw)*x+cos(yaw)*z)*f,k)
  let p=player.position,tx=p.x+dx*dt,tz=p.z+dz*dt
+ if(!C.built(state,'span')&&tx>37.06&&tx<37.86&&Math.abs(tz-4.7)<1.86)tx=p.x<=37.46?37.06:37.86
+ if(eastBridge(p.x,p.z)&&tx>37.45&&tx<52.6)tz=clamp(tz,3.35,6.05)
  if(state.crossing&&tz>31.5&&tz<45.15&&Math.abs(tx-4)<2.1&&onBridge(p.x,p.z)){
   tx=clamp(tx,2.65,5.35)
  }
- if(!onBridge(tx,tz)&&!pier(tx,tz)&&coast(tx,tz)<-.41){
+ if(!onBridge(tx,tz)&&!eastBridge(tx,tz)&&!pier(tx,tz)&&coast(tx,tz)<-.41){
  if(pier(tx,p.z)||coast(tx,p.z)>=-.41)tz=p.z
  else if(pier(p.x,tz)||coast(p.x,tz)>=-.41)tx=p.x
  else{tx=p.x;tz=p.z}
@@ -774,7 +955,7 @@ function move(dt){
  else tz=q.z+Math.sign(b)*2.26
  }
  }
- if(!onBridge(tx,tz)&&!pier(tx,tz)&&coast(tx,tz)<-.44){tx=p.x;tz=p.z}
+ if(!onBridge(tx,tz)&&!eastBridge(tx,tz)&&!pier(tx,tz)&&coast(tx,tz)<-.44){tx=p.x;tz=p.z}
  let velocity=hypot(tx-p.x,tz-p.z)/dt
  if(!x&&!z&&velocity<.02){dx=dz=0}
  if(velocity>.08&&!first&&!jobActive){
@@ -803,13 +984,15 @@ function blocksView(o,x,y,z){
  const r=h>o.scale-.9?o.scale*.46:o.r+.44
  return h<o.scale+1.6&&hypot(x-o.x-sweep*cos(o.angle),z-o.z-sweep*sin(o.angle))<r
  }
- if(o.type=='tree')return h<o.scale*1.3&&hypot(x-o.x,z-o.z)<(h>o.scale*.42?o.scale*.54:o.r+.35)
+ if(o.type=='tree'||o.type==='cedar')return h<o.scale*1.3&&hypot(x-o.x,z-o.z)<(h>o.scale*.42?o.scale*.54:o.r+.35)
  return h<o.scale*1.28&&hypot(x-o.x,z-o.z)<o.r+.25
 }
 let camY,camDist
 function follow(dt){
  const zCenter=player.position.z>29?49:0
- if(sun.target.position.z!==zCenter){
+ const xCenter=player.position.x>36?61:0
+ if(sun.target.position.z!==zCenter||sun.target.position.x!==xCenter){
+  sun.position.x=xCenter-23;sun.target.position.x=xCenter
   sun.position.z=19+zCenter;sun.target.position.z=zCenter;refreshShadow()
  }
  if(panoramaTown&&panoramaUntil>time){
@@ -835,7 +1018,7 @@ function follow(dt){
  for(let q=.38;q<r;q+=.22){
  let x=p.x+sx*q,z=p.z+sz*q,y=camY+dy*q
  if(y<max(.32,floor(x,z)+.29)||obstacles.some(o=>blocksView(o,x,y,z))||
- buildings.some(b=>Math.abs(x-b.x)<b.hx+.24&&Math.abs(z-b.z)<b.hz+.21&&y<3.25+b.h+.14)||
+ buildings.some(b=>Math.abs(x-b.x)<b.hx+.24&&Math.abs(z-b.z)<b.hz+.21&&y<(b.y??3.25)+b.h+.14)||
  [[site,'tent'],[mill,'mill'],[shop,'shop'],[beacon,'beacon']].some(([v,k])=>(state[k]||state.stages[k]||k=='shop')&&Math.abs(x-v.x)<(k=='shop'?1.7:2.65)&&Math.abs(z-v.z)<(k=='shop'?1.6:2.4)&&y<floor(v.x,v.z)+(k=='shop'?3:k=='beacon'?12:4.7))){r=max(.12,q-.19);break}
  }
  }
@@ -849,6 +1032,7 @@ function step(dt){
  time+=dt;autoSave+=dt
  if(autoSave>3){save();autoSave=0;if(lastDay!==dayCode()){lastDay=dayCode();updateHUD()}}
  production(state,dt)
+ C.produce(state,dt)
  V.advance(state,dt)
  residents.advance(state,player.position,dt,time)
  if(panoramaTown&&toastTime>time-dt)toastTime+=dt
@@ -860,7 +1044,7 @@ function step(dt){
  o.life-=dt;o.vy-=11*dt;o.m.position.x+=o.vx*dt;o.m.position.z+=o.vz*dt;o.m.position.y+=o.vy*dt;o.m.rotation.z+=dt*8
  if(o.life<0){scene.remove(o.m);return false}return true
  })
- move(dt)
+ if(onSea())stepWater(dt);else move(dt)
 }
 let previous=performance.now(),pausedFrame=false
 function loop(now){
@@ -869,7 +1053,7 @@ function loop(now){
  if(!modal){let left=dt;while(left>.00001){let t=min(left,1/40);step(t);left-=t}}
  worldData.animate(time);scenery.animate(time);nearest()
  if(time-lastRadar>.07){drawMap();lastRadar=time}
- follow(dt);mark();renderer.render(scene,camera)
+ displayWorld(dt)
  pausedFrame=!!modal
  if(!modal&&elapsed<.5&&state.quality=='auto'&&gl){
  frames++;frameTimes+=elapsed

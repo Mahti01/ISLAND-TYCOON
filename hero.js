@@ -1,4 +1,4 @@
-import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=03'
+import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=04'
 // Rig faces local -Z. Independent shins and forearms give each stride a planted phase.
 export function explorer(scene,npc=-1){
  let root=node(scene),hip=node(root,0,.68,0),body=node(hip),head=node(body,0,.69,-.036)
@@ -129,6 +129,18 @@ export function explorer(scene,npc=-1){
  else box(g,0x708291,0,0,-.55,.149,.384,.139)
  bake(g)
  }
+ let tip
+ if(!villager){
+  const rod=node(tool)
+  tools.push(rod)
+  stick(rod,0x603824,[0,0,.24],[0,0,-.52],.059,.047)
+  stick(rod,0xd89533,[0,0,-.51],[0,0,-1.69],.045,.032)
+  stick(rod,0x4c3b2b,[0,0,-1.68],[0,-.12,-2.61],.033,.021)
+  stick(rod,0xff9635,[0,-.12,-2.6],[0,-.22,-2.96],.022,.017)
+  for(const z of [-.24,-.56,-1.69])cyl(rod,0xffca4e,0,0,z,.052,.052,.065).rotation.x=PI/2
+  cyl(rod,0x1e5566,0,-.1,-.28,.116,.116,.102).rotation.z=PI/2
+  bake(rod);tip=node(rod,0,-.22,-2.96);rod.visible=false
+ }
  function update(time,phase,speed,inAir,act,equip,wave=false){
  const stride=sin(phase),step=cos(phase),walking=speed
  hip.position.y=.69+(.018-.037*abs(stride))*walking+.008*sin(time*3)
@@ -156,5 +168,5 @@ export function explorer(scene,npc=-1){
  }
  tools.forEach((g,i)=>g.visible=equip==i)
  }
- return {root,update}
+ return {root,update,tip}
 }

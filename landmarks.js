@@ -1,6 +1,7 @@
-import {buildPlaza} from './plaza.js?v=03'
+import {buildHarbor} from './harbor.js?v=04'
+import {buildPlaza} from './plaza.js?v=04'
 import * as T from './lib/three.js'
-import {node,ball,box,cyl,stick,bake,ground,structure,site,mill,beacon,plans,deckHeight,connectCape,sin,cos,PI} from './island.js?v=03'
+import {node,ball,box,cyl,stick,bake,ground,structure,site,mill,beacon,plans,deckHeight,connectCape,sin,cos,PI} from './island.js?v=04'
 const gold=0xffc33e,trim=0xffe6aa,wood=0x8c4a26,rail=0xb36a31,dark=0x50342b,sea=0x0aa4a5,blue=0x185877
 function flag(g,x,y,z,tint=0xf4462e,h=2.7){
  stick(g,dark,[x,y,z],[x,y+h,z],.05)
@@ -121,6 +122,7 @@ export function landmarks(scene,s){
  if(s.mill||!s.stages.mill)built.push(structure(scene,'mill',s.mill))
  else create(mill.x,ground(mill.x,mill.z),mill.z,g=>timber(g,s.stages.mill))
  if(s.intro&&!s.home)plans.forEach(({x,z},i)=>{if(!s.plans.includes(i))create(x,ground(x,z),z,chest)})
+ create(0,0,0,g=>buildHarbor(g,s))
  create(0,0,0,g=>buildPlaza(g,s))
  create(0,0,0,g=>bridge(g,s.crossing?3:s.stages.crossing||0))
  const height=ground(beacon.x,beacon.z)

@@ -1,5 +1,6 @@
-import {newTown,record,festival} from './village.js?v=03'
-// Island Tycoon 0.3 — persistent rules shared by the client and the tests.
+import {newSea,built,specialWork} from './coast.js?v=04'
+import {newTown,record,festival} from './village.js?v=04'
+// Island Tycoon 0.4 — persistent rules shared by the client and the tests.
 export const saveKey='novix-island-01'
 export const names={wood:'Дерево',rock:'Камень',coin:'Монеты',tent:'Палатка',home:'Дом',mill:'Лесопилка',shop:'Торговец',crossing:'Мост',beacon:'Маяк'}
 export const sites={
@@ -41,7 +42,7 @@ export const skills={
 export const upgrades={tool:[60,180,420,950,1800],bag:[45,130,320,680,1400]}
 export const keys=['wood','rock','coin']
 export function fresh(){
- return {version:3,town:newTown(),wood:0,rock:0,coin:0,xp:0,home:false,mill:false,tent:false,intro:false,
+ return {version:4,sea:newSea(),town:newTown(),wood:0,rock:0,coin:0,xp:0,home:false,mill:false,tent:false,intro:false,
  crossing:false,beacon:false,plans:[],orders:0,stamps:0,day:'',paid:{},stages:{},perks:{},
  tool:0,bag:0,x:0,z:4,yaw:0,first:false,gathered:{},sound:true,quality:'auto',milled:0,lag:0}
 }
@@ -53,7 +54,7 @@ export function level(s){
 }
 export function upgradeSave(data){
  if(!data)return fresh()
- const s={...fresh(),...data,version:3}
+ const s={...fresh(),...data,version:4}
  if(!data.version){
   const rank=Math.min(50,1+Math.floor(s.xp/40))
   s.xp=xpFloor(rank)+s.xp%40
@@ -170,14 +171,25 @@ export function deliver(s,k,stage,day=dayCode()){
  return {done:true,levels,xp:job.xp,bonus:job.bonus}
 }
 export function work(s,o){
+ const extra=specialWork(s,o)
+ if(extra)return extra
  const log=o.type==='log',rock=o.type==='rock'
  const hits=log?1:rock?5:4
  const period=log?.4:(rock?.68:.62)*(1-.05*(s.perks.swing||0))*(1-s.tool*.08)
- const amount=log?2:((o.south?6:3)+s.tool)
+ const amount=log?2:((o.south?6:3)+s.tool+(built(s,'forge')?2:0))
  return {hits,period,amount,key:rock?'rock':'wood'}
 }
 export function harvest(s,o,now=Date.now()){
- if(s.gathered[o.id]>now||!room(s))return null
+ if(s.gathered[o.id]>now)return null
+ const extra=specialWork(s,o)
+ if(extra){
+  if(!built(s,'span'))return null
+  const {amount:count,key}=extra,xp=key==='amber'?14:10
+  s.sea[key]+=count;s.gathered[o.id]=now+(key==='amber'?105000:78000)
+  record(s,key==='cedar'?0:1)
+  return {count,key,xp,levels:award(s,xp)}
+ }
+ if(!room(s))return null
  const {amount,key}=work(s,o)
  const count=Math.min(room(s),amount)
  const xp=o.type==='log'?3:o.south?9:6

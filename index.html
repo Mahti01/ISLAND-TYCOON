@@ -2,7 +2,7 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#44b8ee">
-<title>Island Tycoon v0.3 • Novix</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=03">
+<title>Island Tycoon v0.4 • Novix</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=04">
 </head><body>
 <canvas id="screen" aria-label="Трёхмерная игра Island Tycoon"></canvas>
 <main id="hud">
@@ -14,7 +14,7 @@
  <div id="wallet"></div>
  <div id="nav">
  <button id="mini" aria-label="Открыть карту"><canvas width="336" height="336" id="radar"></canvas><i>С</i></button>
- <div><button id="pause" class="round plate" title="Пауза (Esc)" aria-label="Пауза"></button><button id="camera" class="round plate" title="Сменить вид (V)" aria-label="Сменить вид"></button><button id="town" class="round plate" title="Поселение (N)" aria-label="Поселение"></button></div>
+ <div><button id="pause" class="round plate" title="Пауза (Esc)" aria-label="Пауза"></button><button id="camera" class="round plate" title="Сменить вид (V)" aria-label="Сменить вид"></button><button id="town" class="round plate" title="Поселение (N)" aria-label="Поселение"></button><button id="fish" title="Рыбалка и стройки (F)" aria-label="Рыбалка и стройки" class="round plate"></button></div>
  </div>
  <div id="pin"></div><div id="reticle" hidden></div>
  <div id="toast" role="status"></div>
@@ -24,8 +24,17 @@
  <div id="stick"><i></i></div>
  <div id="buttons"><button id="jump" class="round plate" aria-label="Прыжок"></button><button id="action" class="round" aria-label="Взаимодействовать"></button></div>
  </main>
+ <div id="waterUI" hidden>
+  <div id="dockTitle" class="plate"></div>
+  <button id="endCast" class="round plate" aria-label="Закончить рыбалку"></button>
+  <div id="angler" class="plate">
+   <strong id="bite" aria-live="polite"></strong>
+   <div id="hooktime"><i></i></div>
+   <button id="pull">Подсечь</button>
+  </div>
+ </div>
  <div id="veil" hidden><section role="dialog" aria-modal="true" id="panel" aria-labelledby="heading"><header><h2 id="heading"></h2><button id="close" class="round" aria-label="Закрыть"></button></header><div id="content"></div></section></div>
- <div id="start"><b>ISLAND <em>TYCOON</em></b><span>Люди бухты • v0.3</span></div>
+ <div id="start"><b>ISLAND <em>TYCOON</em></b><span>Янтарный остров • v0.4</span></div>
  <script>window.addEventListener("error",e=>{const el=document.querySelector("#start span");if(el&&!document.querySelector("#start").hidden)el.textContent="Остров не загрузился. Обнови страницу."})</script>
- <script type="module" src="game.js?v=03"></script>
+ <script type="module" src="game.js?v=04"></script>
 </body></html>
