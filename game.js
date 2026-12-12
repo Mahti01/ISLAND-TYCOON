@@ -452,6 +452,7 @@ function waterView(){
 function displayWorld(dt){
  gear.sail(state,time,trip);gear.showCast(castLine,time)
  if(!onSea()){follow(dt);mark();renderer.render(scene,camera);return}
+ updateCameraTrees(new Set())
  waterView()
  if(!trip){renderer.render(scene,camera);return}
  const b=gear.ferry,point=player.position.clone(),a=player.rotation.y
@@ -490,7 +491,7 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v0.4<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v0.4.1<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
  title('Новая игра');p('Твои постройки, ресурсы и улучшения на острове будут удалены.')
  btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=fresh();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap()})
@@ -987,6 +988,48 @@ function blocksView(o,x,y,z){
  if(o.type=='tree'||o.type==='cedar')return h<o.scale*1.3&&hypot(x-o.x,z-o.z)<(h>o.scale*.42?o.scale*.54:o.r+.35)
  return h<o.scale*1.28&&hypot(x-o.x,z-o.z)<o.r+.25
 }
+// Vegetation may occlude the hero, but must never force a first-person-like zoom.
+const isCameraTree=o=>o.type==='tree'||o.type==='cedar'||o.type==='palm'
+const fadedTrees=new Map(), fadedMaterials=new WeakMap()
+function updateCameraTrees(next){
+ let changed=false
+ for(const [o,meshes] of fadedTrees){
+  if(next.has(o))continue
+  for(const [mesh,material] of meshes)mesh.material=material
+  fadedTrees.delete(o);changed=true
+ }
+ for(const o of next){
+  if(fadedTrees.has(o))continue
+  const meshes=[]
+  o.g.traverse(mesh=>{
+   if(!mesh.isMesh||!mesh.material||Array.isArray(mesh.material))return
+   const original=mesh.material
+   let fade=fadedMaterials.get(original)
+   if(!fade){
+    fade=original.clone()
+    fade.transparent=true;fade.opacity=.14;fade.depthWrite=false
+    fadedMaterials.set(original,fade)
+   }
+   meshes.push([mesh,original]);mesh.material=fade
+  })
+  fadedTrees.set(o,meshes);changed=true
+ }
+ // The software renderer omits transparent static meshes; invalidate its cached view.
+ if(changed&&!gl)refreshShadow()
+}
+function cameraTrees(p,cy,sx,dy,sz,distance){
+ const next=new Set()
+ for(const o of obstacles){
+  if(!isCameraTree(o)||!o.g?.visible||hypot(o.x-p.x,o.z-p.z)>distance+4)continue
+  for(let q=0;q<=distance+.16;q+=.16){
+   const t=min(q,distance),x=p.x+sx*t,z=p.z+sz*t,y=cy+dy*t
+   if(blocksView(o,x,y,z)||blocksView(o,x,y-.85*(1-t/Math.max(.001,distance)),z)){
+    next.add(o);break
+   }
+  }
+ }
+ return next
+}
 let camY,camDist
 function follow(dt){
  const zCenter=player.position.z>29?49:0
@@ -996,6 +1039,7 @@ function follow(dt){
   sun.position.z=19+zCenter;sun.target.position.z=zCenter;refreshShadow()
  }
  if(panoramaTown&&panoramaUntil>time){
+  updateCameraTrees(new Set())
   const angle=(panoramaUntil-time-2.25)*.153
   const distance=camera.aspect<1?22:11.5
   camera.position.set(16+distance*sin(angle),(camera.aspect<1?13:10.4)+angle,13.7+distance*cos(angle))
@@ -1004,6 +1048,7 @@ function follow(dt){
   return
  }
  if(panoramaUntil>time){
+  updateCameraTrees(new Set())
   const angle=(panoramaUntil-time-2.5)*.136
   camera.position.set(beacon.x+15.5*sin(angle),15.7+1.6*angle,beacon.z-15.5*cos(angle))
   camera.lookAt(beacon.x,7.8,beacon.z);camera.updateMatrixWorld()
@@ -1017,13 +1062,14 @@ function follow(dt){
  if(!first){
  for(let q=.38;q<r;q+=.22){
  let x=p.x+sx*q,z=p.z+sz*q,y=camY+dy*q
- if(y<max(.32,floor(x,z)+.29)||obstacles.some(o=>blocksView(o,x,y,z))||
+ if(y<max(.32,floor(x,z)+.29)||obstacles.some(o=>!isCameraTree(o)&&blocksView(o,x,y,z))||
  buildings.some(b=>Math.abs(x-b.x)<b.hx+.24&&Math.abs(z-b.z)<b.hz+.21&&y<(b.y??3.25)+b.h+.14)||
  [[site,'tent'],[mill,'mill'],[shop,'shop'],[beacon,'beacon']].some(([v,k])=>(state[k]||state.stages[k]||k=='shop')&&Math.abs(x-v.x)<(k=='shop'?1.7:2.65)&&Math.abs(z-v.z)<(k=='shop'?1.6:2.4)&&y<floor(v.x,v.z)+(k=='shop'?3:k=='beacon'?12:4.7))){r=max(.12,q-.19);break}
  }
  }
  camDist=camDist==null||r<camDist||r-camDist<.001?r:mix(camDist,r,1-Math.exp(-dt*6))
  player.visible=!first&&camDist>2.8
+ updateCameraTrees(first?new Set():cameraTrees(p,camY,sx,dy,sz,camDist))
  camera.position.set(p.x+sx*camDist,camY+dy*camDist,p.z+sz*camDist)
  camera.rotation.order='YXZ';camera.rotation.set(-pitch,yaw,0)
  camera.updateMatrixWorld()
