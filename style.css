@@ -250,3 +250,47 @@ h2{font-size:25px;margin:0;color:var(--gold)}
  #left{gap:4px}
  #mail{position:absolute;top:50px;left:168px}
 }
+
+/* Town and crew */
+#town{position:relative}
+#town svg{width:72%;height:72%}
+#town.available:after{content:'';position:absolute;right:0;top:0;width:11px;height:11px;border:2px solid #fff9bc;border-radius:50%;background:#ffad18}
+#content .v-banner{display:flex;align-items:center;gap:14px;padding:13px;border:1px solid #6aced655;border-radius:18px;background:linear-gradient(110deg,#124458,#112b40)}
+#content .v-banner svg{width:56px;height:56px;filter:drop-shadow(0 3px 4px #05192980)}
+#content .v-banner>div{flex:1}
+#content .v-banner h3{margin-top:3px}
+#content .v-banner small{color:#93e5da;font-size:14px}
+#content .v-steps{display:flex;gap:4px;padding-top:9px}
+.v-steps i{background:#ffffff24;flex:1;border-radius:8px;height:6px}
+.v-steps i.lit{background:#48e4b7}
+.v-icon{display:grid;place-items:center;width:45px;height:45px;background:#08253966;border-radius:50%;border:2px solid}
+.v-yield,.v-cost,.stock,.stock span,.store-row>div{display:flex;align-items:center;gap:7px}
+.v-yield{color:#8ff2cc}
+.v-cost,.store-row>div{justify-content:space-between}
+.store-row{border-radius:13px;background:#0a2b3d90;padding:9px 14px}
+.store-row strong{margin-left:auto}
+#content .store-row small{color:#c3e3ed}
+.stock{gap:9px;color:#ffefb4;font-weight:900}
+.stock span{gap:2px}
+#content .stock svg{width:23px;height:23px}
+.v-ranks{display:grid;gap:5px}
+.v-ranks>div{display:flex;align-items:center;gap:12px;padding:11px 9px;border-radius:14px;color:#b1c9d6}
+.v-ranks b{width:34px;height:34px;flex-shrink:0;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%}
+.v-ranks .lit{color:#81ecc0}
+.v-ranks .next{color:var(--gold);background:#ffffff12}
+#content .v-ranks h3{font-size:17px}
+@media (max-width:410px){
+ #content .stock{font-size:14px;gap:6px}
+ #content .stock svg{width:19px;height:19px}
+ #content button{gap:7px;padding:10px}
+ #content .v-banner svg{width:45px;height:45px}
+ #content .v-banner h3{font-size:18px}
+ #content .v-banner{gap:10px;padding:11px}
+}
+@media (max-width:355px){
+ #content .stock{flex-wrap:wrap;justify-content:end}
+ #content .v-icon{width:37px;height:37px}
+ #content .v-icon svg{width:26px;height:26px}
+ #content button{font-size:14px;padding:9px}
+}
+.crew-key{display:flex;justify-content:space-around;font-size:14px;font-weight:900;padding:6px;border-radius:12px;background:#0a2b3d90}

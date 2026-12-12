@@ -1,7 +1,7 @@
 // Triangle rasterizer for browsers with no WebGL2 context. The same geometry,
 // transforms and depth rules are used for gameplay in either renderer.
 import * as T from './lib/three.js'
-import {coast,clamp} from './island.js?v=02'
+import {coast,clamp} from './island.js?v=03'
 const {min,max,abs,sqrt,floor,ceil,round,sin,cos}=Math
 const bufferColor=(r,g,b)=>0xff000000|(b<<16)|(g<<8)|r
 const channel=x=>min(255,round(255*Math.pow(max(0,x),.45)))

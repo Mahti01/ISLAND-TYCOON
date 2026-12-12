@@ -1,9 +1,13 @@
-import {landmarks} from './landmarks.js?v=02'
-import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=02'
+import * as V from './village.js?v=03'
+import {villagers} from './villagers.js?v=03'
+import {activeLots} from './plaza.js?v=03'
+import {villagePanel,villageSummary} from './village-ui.js?v=03'
+import {landmarks} from './landmarks.js?v=03'
+import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=03'
 import * as T from './lib/three.js'
-import {icon} from './icons.js?v=02'
-import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=02'
-import {explorer} from './hero.js?v=02'
+import {icon} from './icons.js?v=03'
+import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=03'
+import {explorer} from './hero.js?v=03'
 const $=s=>document.querySelector(s), set=(id,fn)=>$(id).onclick=fn
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const canvas=$('#screen'),scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,220)
@@ -13,7 +17,8 @@ try{
  if(raw){
   const parsed=JSON.parse(raw)
   state=upgradeSave(parsed)
-  if(parsed&&!parsed.version&&!localStorage.getItem(key+'-backup'))localStorage.setItem(key+'-backup',raw)
+  const backup=key+(parsed?.version===2?'-v02-backup':'-backup')
+  if(parsed&&parsed.version!==3&&!localStorage.getItem(backup))localStorage.setItem(backup,raw)
  }
 }catch{canSave=false}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
@@ -24,7 +29,7 @@ if(gl){
  renderer.shadowMap.autoUpdate=false
  renderer.outputColorSpace=T.SRGBColorSpace
 }else{
- const {software}=await import('./software.js?v=02');renderer=software(canvas)
+ const {software}=await import('./software.js?v=03');renderer=software(canvas)
 }
 const sun=new T.DirectionalLight(0xffefd8,2.18);sun.position.set(-23,39,19);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:110});sun.shadow.camera.updateProjectionMatrix()
@@ -39,11 +44,17 @@ grad.addColorStop(0,'rgba(28,21,24,0.65)');grad.addColorStop(.52,'rgba(28,25,26,
 ctx.fillStyle=grad;ctx.fillRect(0,0,64,64)
 const shade=new T.Mesh(new T.PlaneGeometry(1.48,1.02),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(shadowImg),depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
 scene.add(shade)
+const residents=villagers(scene,shade)
+let buildings=[],panoramaTown=false,sleeping=false
+const townGoal=()=>state.town.track||state.beacon
+const inSquare=()=>dist(player.position,V.square)<=4.45
+const nearWorker=i=>dist(player.position,residents.people[i].position)<2.4
 let target,tool=0,held=0,modal='',toastTime=0,time=0,phase=0,actionTime=0,air=0,vY=0,speed=0,dx=0,dz=0,yaw=state.yaw,pitch=.218,first=state.first,zoom=5.94,turn=null,stick=null,audio,pinch=0
 let keys={},joystick={x:0,z:0},taps=new Map(),particles=[],autoSave=0,lastRadar=0,frameTimes=0,frames=0,resFactor=1
 const cap=()=>capacity(state)
 function save(){
  if(!canSave)return
+ if(!sleeping)state.town.seen=Math.max(state.town.seen,Date.now())
  state.x=player.position.x;state.z=player.position.z;state.yaw=yaw;state.first=first
  try{localStorage.setItem(key,JSON.stringify(state));canSave=true}catch{canSave=false}
 }
@@ -63,6 +74,7 @@ function notify(text,secs=2.2){
 }
 function refreshShadow(){renderer.shadowMap.needsUpdate=true}
 function spawn(){
+ residents.reset(state)
  replaceScenery()
  player.position.set(state.x,floor(state.x,state.z),state.z);player.rotation.y=state.yaw
  for(let o of resources){
@@ -72,6 +84,7 @@ function spawn(){
 function replaceScenery(){
  scenery?.dispose()
  scenery=landmarks(scene,state)
+ buildings=activeLots(state)
  refreshShadow()
 }
 spawn()
@@ -85,7 +98,7 @@ function resize(){
 }
 addEventListener('resize',resize);resize()
 const bar=[['axe','Топор'],['pick','Кирка'],['hammer','Строительство'],['bag','Рюкзак'],['map','Карта']]
-for(let id of ['pause','camera','jump','close'])$('#'+id).innerHTML=icon(id)
+for(let id of ['pause','camera','jump','close','town'])$('#'+id).innerHTML=icon(id)
 $('#avatar').innerHTML=icon('hero')
 $('#tools').innerHTML=bar.map(([name,label],i)=>'<button aria-label="'+label+'" class="slot" title="'+label+' ('+(i+1)+')">'+icon(name)+'<small>'+(i+1)+'</small></button>').join('')
 const slotEls=[...document.querySelectorAll('.slot')]
@@ -106,6 +119,7 @@ const inventory=()=>keysList.map(n=>'<span class="plate">'+icon(n)+'<b>'+state[n
 const items=(obj,plus=false)=>keysList.filter(k=>obj[k]).map(k=>'<span>'+icon(k)+(plus?'+':'')+obj[k]+'</span>').join('')
 const actualSite=k=>k==='home'&&!state.tent?'tent':k
 function waypoint(){
+ if(townGoal())return V.square
  const g=current(state)
  if(g=='plans'){
   let best=null
@@ -151,6 +165,11 @@ function updateHUD(){
  $('#profile').classList.toggle('hasPoint',points(state)>0)
  let g=current(state),idx=story.findIndex(x=>x[0]===g),steps=sites[g]?.length
  $('#quest').innerHTML='<div class="qnumber">'+(idx<10?'Глава 1 · '+(idx+1)+' из 10':'Глава пройдена')+'</div><strong>'+icon(symbols[g])+story[idx][1]+'</strong>'+(steps>1?'<div class="phase">'+request(state,g).name+' · '+((state.stages[g]||0)+1)+'/3</div>':'')+goalRows(g)
+ if(townGoal()){
+  $('#quest').innerHTML=villageSummary(state)
+  $('#quest').setAttribute('aria-label','Развитие поселения')
+ }else $('#quest').setAttribute('aria-label','Задачи острова')
+ $('#town').classList.toggle('available',V.crew.some((_,i)=>V.ready(state,i)||!V.canJoin(state,i)))
  $('#mail').hidden=!state.orders
  $('#mail').innerHTML=icon('ship')+'Рейсы '+state.stamps+'/7'
  $('#mail').classList.toggle('available',dailyReady(state))
@@ -182,6 +201,18 @@ function nearest(){
   if(score<range){
    range=score
    answer={kind:'item',o,text:o.type=='log'?'Взять брёвна':o.type=='rock'?'Добыть камень':'Срубить дерево',img:bar[fitting(o)][0]}
+  }
+ }
+ if(inSquare()&&(!answer||range>.25)){
+  answer={kind:'town',img:'town',text:'Поселение'};range=1.86
+ }
+ if(!answer||answer.kind==='town'||answer.kind==='item'){
+  for(const a of residents.people){
+   const r=dist(a.position,p)
+   if(r<2.35&&r<range){
+    answer={kind:'member'+a.i,img:'people',text:'Поговорить · '+V.crew[a.i].name}
+    range=r
+   }
   }
  }
  if(jobActive)answer={kind:'working',text:'Отменить',img:'close'}
@@ -283,7 +314,8 @@ function give(k,stage){
  for(let i=0;i<4;i++)tone(382+i*118,.23,i*.09)
  close()
  changed(title+' · +'+result.xp+' опыта'+(result.bonus?' · +'+result.bonus+icon('coin'):''),result.levels)
- if(k==='beacon'&&state.beacon)open('victory')
+ if(k==='home'&&state.home)open('welcome')
+ else if(k==='beacon'&&state.beacon)open('victory')
  else if(k==='daily'&&state.stamps===7)open('daily')
 }
 
@@ -307,6 +339,7 @@ function open(id){
  if(id=='pause'){
  title('Пауза')
  btn('Вернуться в игру',close,true)
+ btn('Люди бухты · Поселение',()=>open('town'))
  btn('Дневник острова',()=>open('chapter'))
  btn('Управление',()=>open('help'))
  btn('Камера <strong>'+(first?'От первого лица':'От третьего лица')+'</strong>',()=>{view();open(id)})
@@ -314,7 +347,7 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v0.2<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v0.3<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
  title('Новая игра');p('Твои постройки, ресурсы и улучшения на острове будут удалены.')
  btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=fresh();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap()})
@@ -323,7 +356,7 @@ function open(id){
  p('<strong>Телефон</strong><br>Слева двигай джойстик. Для бега отклони его до края. Веди пальцем по миру, чтобы осмотреться. Двумя пальцами меняй расстояние до героя.')
  p('Жёлтая кнопка выполняет действие рядом с объектом. Кнопка со стрелкой отвечает за прыжок.')
  p('<strong>Компьютер</strong><br>WASD или стрелки — движение, Shift — бег, пробел — прыжок, E — действие. Вращай камеру с зажатой кнопкой мыши. Колёсико меняет расстояние.')
- p('V — сменить вид, B — рюкзак, M — карта, J — задание, P — навыки, Esc — пауза. Нажми действие один раз. Герой сам сделает серию ударов. Повторное нажатие или отход от цели отменяет добычу.')
+ p('V — сменить вид, B — рюкзак, M — карта, J — задание, P — навыки, N — поселение, Esc — пауза. Нажми действие один раз. Герой сам сделает серию ударов. Повторное нажатие или отход от цели отменяет добычу.')
  btn('В игру',close,true)
 
  }
@@ -364,11 +397,22 @@ function open(id){
    else p('До торговца '+meters(shop)+'.')
   }
   btn(icon('map')+'Карта острова',()=>open('map'))
+  btn(icon('town')+'Поселение',()=>open('town'))
   btn(icon('quest')+'Все задания главы',()=>open('chapter'))
   if(state.orders)btn(icon('ship')+'Рейсы капитана',()=>open('daily'))
   btn('Управление',()=>open('help'))
  }
- if(id==='quest'){
+ if(id==='welcome'){
+  title('Дом готов!')
+  heading('people','Теперь можно нанимать жителей')
+  p('В доме есть свободная комната. Пригласи Тима или Раду. Они помогут собрать материалы для новых построек.')
+  btn('Знакомство с жителями',()=>open('people'),true)
+  btn('Поселение',()=>open('town'))
+  btn('Продолжить первую главу',()=>guide(false))
+ }else if(['town','people','supply','ranks','vwork'].includes(id)||id.startsWith('member')){
+  villagePanel(id,{s:state,open,close,add,title,btn,p,heading,changed,tone,near:inSquare,meters,atPerson:nearWorker,
+   refresh:refreshTown,celebrate:showTown,guide})
+ }else if(id==='quest'){
   storyCard()
  }else if(id==='chapter'){
   title('Дневник острова')
@@ -376,12 +420,15 @@ function open(id){
   p('Огни архипелага · '+idx+' из 10')
   add('<ol class="chapters">'+story.slice(0,10).map(([k,t],i)=>'<li class="'+(i<idx?'complete':i===idx?'active':'')+'"><i>'+(i<idx?'✓':i+1)+'</i>'+icon(symbols[k])+t+'</li>').join('')+'</ol>')
   btn('Текущее задание',()=>open('quest'),true)
+  btn('Развитие поселения',()=>open('town'))
  }else if(id==='map'){
   title('Карта острова')
   add('<canvas width="620" height="760" id="large"></canvas>');drawMap(true)
   p('Золотое кольцо отмечает цель. Белая стрелка показывает направление взгляда.')
-  add('<div class="legend">'+[['home','Лагерь'],['coin','Торговец'],['hammer','Стройка'],['chest','Чертёж'],['beacon','Маяк'],['rock','Камни']].map(([k,t])=>'<span>'+icon(k)+t+'</span>').join('')+'</div>')
-  btn('К заданию',()=>open('quest'))
+  add('<div class="legend">'+[['town','Площадь'],['home','Лагерь'],['coin','Торговец'],['hammer','Стройка'],['chest','Чертёж'],['beacon','Маяк'],['rock','Камни']].map(([k,t])=>'<span>'+icon(k)+t+'</span>').join('')+'</div>')
+  add('<div class="crew-key">'+V.crew.map(v=>'<span style="color:'+v.color+'">● '+v.name+'</span>').join('')+'</div>')
+  btn('Поселение',()=>open('town'))
+  btn('К заданию',()=>open(townGoal()?'town':'quest'))
  }else if(id==='bag'){
   title('Рюкзак')
   showItems()
@@ -459,6 +506,7 @@ function open(id){
   heading('beacon','Огни архипелага')
   p('Ты восстановил переправу и вернул свет на Южный мыс. Теперь торговец платит на 20% больше за продажу ресурсов.')
   btn('Посмотреть на маяк',showBeacon,true)
+  btn('Развивать поселение',()=>open('town'))
   btn('Рейсы капитана',()=>open('daily'))
  }else if(sites[id]){
   const k=id
@@ -473,7 +521,10 @@ function open(id){
      if(!take)return
      state.wood+=take;state.milled-=take;changed('+'+take+icon('wood'));open(id)
     },true,!count)
-   }else if(k==='home')p('Дом построен. Твой следующий шаг — «'+story.find(x=>x[0]===current(state))[1]+'».')
+   }else if(k==='home'){
+    p('Твой дом · Жители '+V.population(state)+' / '+V.beds(state))
+    btn(icon('town')+'Поселение',()=>open('town'),true)
+   }
    else if(k==='beacon'){
     p('Сигнальная башня действует. Прямая продажа ресурсов приносит на 20% больше.')
     btn('Посмотреть на маяк',showBeacon,true)
@@ -513,7 +564,7 @@ function drawMap(big=false){
   c.fillStyle=r.type=='rock'?'#757d89':r.type=='log'?'#b77134':'#308544'
   c.beginPath();c.arc(mx(r.x),my(r.z),r.type=='rock'?5:4,0,TAU);c.fill()
  }
- const w=waypoint(),all=[shop,site,mill,state.crossing?beacon:crossing]
+ const w=waypoint(),all=[shop,site,mill,V.square,state.crossing?beacon:crossing]
  if(state.intro)plans.forEach((q,i)=>{if(!state.plans.includes(i))all.push(q)})
  if(big&&!state.crossing)all.push(beacon)
  for(let q of [...all.filter(q=>q!==w),w]){
@@ -527,15 +578,25 @@ function drawMap(big=false){
    c.fillStyle='#103d51';c.beginPath();c.arc(0,0,r+8,0,TAU);c.fill()
    c.fillStyle='#ffda47';c.beginPath();c.arc(0,0,r+6,0,TAU);c.fill()
   }
-  c.fillStyle=q==shop?'#ee9221':q==site?'#df633e':q==beacon?'#cb3b23':q.name?'#007986':'#78472b'
+  c.fillStyle=q===V.square?'#116ba5':q==shop?'#ee9221':q==site?'#df633e':q==beacon?'#cb3b23':q.name?'#007986':'#78472b'
   c.strokeStyle='white';c.lineWidth=2.8;c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.stroke()
   c.fillStyle='white'
-  if(q==site){c.fillRect(-8,-3,16,12);c.beginPath();c.moveTo(-12,-2);c.lineTo(0,-12);c.lineTo(12,-2);c.fill();c.fillStyle='#df633e';c.fillRect(-3,1,6,8)}
+  if(q===V.square){
+   c.fillRect(-10,-2,20,10);c.fillRect(-4,-7,8,7)
+   c.fillStyle='#ffcb31';c.beginPath();c.moveTo(-8,-5);c.lineTo(0,-12);c.lineTo(8,-5);c.fill()
+   c.fillStyle='#116ba5';c.fillRect(-2,1,4,7)
+  }else if(q==site){c.fillRect(-8,-3,16,12);c.beginPath();c.moveTo(-12,-2);c.lineTo(0,-12);c.lineTo(12,-2);c.fill();c.fillStyle='#df633e';c.fillRect(-3,1,6,8)}
   else if(q==mill||q==crossing){c.rotate(.65);c.fillRect(-2,-6,5,18);c.fillRect(-10,-9,21,8)}
   else if(q===beacon){c.fillRect(-6,-4,12,14);c.fillRect(-8,-10,16,4)}
   else if(q.name){c.fillRect(-10,-8,20,5);c.fillRect(-10,-1,20,9)}
   else{c.beginPath();for(let i=0;i<10;i++){let a=PI*.2*i,r=i%2?6.6:13;c.lineTo(sin(a)*r,-cos(a)*r)}c.fill()}
   c.restore()
+ }
+ for(const a of residents.people){
+  const x=mx(a.position.x),y=my(a.position.z)
+  if(!big&&hypot(x-n,y-n)>n-7)continue
+  if(hypot(x-mx(w.x),y-my(w.z))<(big?19:22))continue
+  c.beginPath();c.arc(x,y,big?6:7,0,TAU);c.fillStyle=V.crew[a.i].color;c.fill();c.strokeStyle='#163952';c.lineWidth=2;c.stroke()
  }
  if(big){
   c.fillStyle='white';c.font='900 22px Nunito, sans-serif';c.textAlign='center'
@@ -552,7 +613,7 @@ function mark(){
  let q=waypoint(),r=dist(player.position,q),pin=$('#pin')
  if(q!==pinTarget){
   pinTarget=q
-  pin.innerHTML='<i>'+icon(q===shop?'coin':q===site?(state.tent?'home':'tent'):q===beacon?'beacon':q.name?'chest':'hammer')+'</i><span></span>'
+  pin.innerHTML='<i>'+icon(q===V.square?'town':q===shop?'coin':q===site?(state.tent?'home':'tent'):q===beacon?'beacon':q.name?'chest':'hammer')+'</i><span></span>'
  }
  v.set(q.x,floor(q.x,q.z)+(q===shop?3.7:q===beacon?6:3)+.12*sin(time*2.7),q.z).project(camera)
  pin.hidden=r<3.1||v.z>=1||v.z<=-1||Math.abs(v.x)>.92||v.y>.72||v.y<-.72
@@ -561,17 +622,34 @@ function mark(){
   const t=meters(q);if(pin.lastChild.textContent!=t)pin.lastChild.textContent=t
  }
 }
+function refreshTown(){
+ replaceScenery()
+ for(const b of buildings){
+  if(Math.abs(player.position.x-b.x)<b.hx+.26&&Math.abs(player.position.z-b.z)<b.hz+.26){
+   player.position.set(16,floor(16,16.9),16.9);air=vY=0;camY=camDist=null
+  }
+ }
+}
+function guide(on){
+ state.town.track=on;close();drawMap()
+ notify(on?'Золотая метка ведёт на площадь':'Цель первой главы отмечена на карте')
+}
+function showTown(){
+ close();panoramaTown=true;panoramaUntil=time+4.5
+ $('#hud').classList.add('panorama')
+}
 function showBeacon(){
+ panoramaTown=false
  close();panoramaUntil=time+5
  $('#hud').classList.add('panorama')
 }
 function endPanorama(){
  if(!panoramaUntil)return
- panoramaUntil=0;$('#hud').classList.remove('panorama')
+ panoramaUntil=0;panoramaTown=false;$('#hud').classList.remove('panorama')
 }
 function view(){first=!first;pitch=first?.08:.218;notify(first?'Вид от первого лица':'Вид от третьего лица',1.25);save();updateHUD()}
 function jump(){if(!modal&&air<=0&&vY==0){vY=6.5;tone(240,.12)}}
-set('#pause',()=>open('pause'));set('#close',close);set('#mini',()=>open('map'));set('#quest',()=>open('quest'));set('#profile',()=>open('skills'));set('#mail',()=>open('daily'))
+set('#pause',()=>open('pause'));set('#close',close);set('#mini',()=>open('map'));set('#town',()=>open('town'));set('#quest',()=>open(townGoal()?'town':'quest'));set('#profile',()=>open('skills'));set('#mail',()=>open('daily'))
 set('#action',act);set('#camera',view);set('#jump',jump)
 $('#veil').onclick=e=>{if(e.target==$('#veil'))close()}
 document.addEventListener('keydown',e=>{
@@ -581,21 +659,38 @@ document.addEventListener('keydown',e=>{
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
  if(e.repeat)return
  if(k=='Escape')return modal?close():open('pause')
- if(modal){if(k=='KeyM'&&modal=='map'||k=='KeyB'&&modal=='bag'||k=='KeyJ'&&modal=='quest'||k=='KeyP'&&modal=='skills')close();return}
+ if(modal){if(k=='KeyM'&&modal=='map'||k=='KeyB'&&modal=='bag'||k=='KeyJ'&&(modal=='quest'||modal=='town')||k=='KeyN'&&modal=='town'||k=='KeyP'&&modal=='skills')close();return}
  enableAudio();keys[k]=true
  if(k=='Space')jump()
  if(k=='KeyE')act()
  if(k=='KeyV')view()
  if(k=='KeyB')open('bag')
  if(k=='KeyM')open('map')
- if(k=='KeyJ')open('quest')
+ if(k=='KeyJ')open(townGoal()?'town':'quest')
+ if(k=='KeyN')open('town')
  if(k=='KeyP')open('skills')
  if(/^Digit[1-5]$/.test(k))select(+k.slice(-1)-1)
 })
 document.addEventListener('keyup',e=>keys[e.code]=false)
 window.addEventListener('blur',()=>{resetInput();save()})
-window.addEventListener('pagehide',save)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();resetInput()}})
+function sleep(){
+ if(sleeping)return
+ resetInput();save();sleeping=true
+}
+function returnToIsland(){
+ const earnings=V.resume(state)
+ sleeping=false;save()
+ if(keysList.some(k=>earnings[k])){
+  if(modal&&['town','supply','vwork'].includes(modal))open(modal)
+  notify('На складе '+items(earnings,true),4.4)
+ }
+}
+window.addEventListener('pagehide',sleep)
+window.addEventListener('pageshow',()=>{if(sleeping&&!document.hidden)returnToIsland()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)sleep()
+ else if(sleeping)returnToIsland()
+})
 document.addEventListener('contextmenu',e=>e.preventDefault())
 document.addEventListener('pointerdown',enableAudio,{capture:true})
 document.addEventListener('wheel',endPanorama)
@@ -665,6 +760,13 @@ function move(dt){
  tx=o.x+(tx-o.x)*r/l;tz=o.z+(tz-o.z)*r/l
  }
  }
+ for(const b of buildings){
+  const u=tx-b.x,w=tz-b.z,sx=b.hx+.22-Math.abs(u),sz=b.hz+.22-Math.abs(w)
+  if(sx>0&&sz>0){
+   if(sx<sz)tx+=(Math.sign(u)||1)*sx
+   else tz+=(Math.sign(w)||1)*sz
+  }
+ }
  for(let [n,q] of [['tent',site],['mill',mill],['beacon',beacon]])if(state[n]||state.stages[n]){
  let a=tx-q.x,b=tz-q.z
  if(Math.abs(a)<2.57&&Math.abs(b)<2.26){
@@ -710,6 +812,14 @@ function follow(dt){
  if(sun.target.position.z!==zCenter){
   sun.position.z=19+zCenter;sun.target.position.z=zCenter;refreshShadow()
  }
+ if(panoramaTown&&panoramaUntil>time){
+  const angle=(panoramaUntil-time-2.25)*.153
+  const distance=camera.aspect<1?22:11.5
+  camera.position.set(16+distance*sin(angle),(camera.aspect<1?13:10.4)+angle,13.7+distance*cos(angle))
+  camera.lookAt(16,5.1,13.1);camera.updateMatrixWorld()
+  player.visible=true
+  return
+ }
  if(panoramaUntil>time){
   const angle=(panoramaUntil-time-2.5)*.136
   camera.position.set(beacon.x+15.5*sin(angle),15.7+1.6*angle,beacon.z-15.5*cos(angle))
@@ -725,6 +835,7 @@ function follow(dt){
  for(let q=.38;q<r;q+=.22){
  let x=p.x+sx*q,z=p.z+sz*q,y=camY+dy*q
  if(y<max(.32,floor(x,z)+.29)||obstacles.some(o=>blocksView(o,x,y,z))||
+ buildings.some(b=>Math.abs(x-b.x)<b.hx+.24&&Math.abs(z-b.z)<b.hz+.21&&y<3.25+b.h+.14)||
  [[site,'tent'],[mill,'mill'],[shop,'shop'],[beacon,'beacon']].some(([v,k])=>(state[k]||state.stages[k]||k=='shop')&&Math.abs(x-v.x)<(k=='shop'?1.7:2.65)&&Math.abs(z-v.z)<(k=='shop'?1.6:2.4)&&y<floor(v.x,v.z)+(k=='shop'?3:k=='beacon'?12:4.7))){r=max(.12,q-.19);break}
  }
  }
@@ -738,6 +849,9 @@ function step(dt){
  time+=dt;autoSave+=dt
  if(autoSave>3){save();autoSave=0;if(lastDay!==dayCode()){lastDay=dayCode();updateHUD()}}
  production(state,dt)
+ V.advance(state,dt)
+ residents.advance(state,player.position,dt,time)
+ if(panoramaTown&&toastTime>time-dt)toastTime+=dt
  if(toastTime>0&&time>toastTime){$('#toast').classList.remove('up');toastTime=0}
  for(let o of resources)if(!o.g.visible&&o.ready<=Date.now()&&dist(player.position,o)>o.r+.55){
  o.g.visible=true;delete state.gathered[o.id];refreshShadow()
@@ -751,7 +865,7 @@ function step(dt){
 let previous=performance.now(),pausedFrame=false
 function loop(now){
  const elapsed=(now-previous)/1000,dt=clamp(elapsed,.001,gl ? .1 : .24);previous=now
- if(!modal||!pausedFrame){
+ if(!sleeping&&(!modal||!pausedFrame)){
  if(!modal){let left=dt;while(left>.00001){let t=min(left,1/40);step(t);left-=t}}
  worldData.animate(time);scenery.animate(time);nearest()
  if(time-lastRadar>.07){drawMap();lastRadar=time}
@@ -764,7 +878,7 @@ function loop(now){
  }
  requestAnimationFrame(loop)
 }
-updateHUD();nearest();drawMap()
+updateHUD();nearest();drawMap();returnToIsland()
 loop(performance.now())
 $('#start').hidden=true
 canvas.addEventListener('webglcontextrestored',()=>location.reload())

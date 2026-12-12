@@ -1,14 +1,30 @@
-import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=02'
+import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=03'
 // Rig faces local -Z. Independent shins and forearms give each stride a planted phase.
-export function explorer(scene){
+export function explorer(scene,npc=-1){
  let root=node(scene),hip=node(root,0,.68,0),body=node(hip),head=node(body,0,.69,-.036)
  let skin=0xf5a163,cloth=0x00a5a9,navy=0x20344b,leather=0x693720,hair=0x49271e,red=0xe13722
+ const villager=npc>=0
+ if(villager){
+  skin=[0xd8824e,0xffb378,0xb76945][npc]
+  cloth=[0x3e9a47,0x356bd2,0xee5266][npc]
+  hair=[0x573225,0xaf4118,0x2a2330][npc]
+  red=[0xffbd30,0x52e0da,0xffd469][npc]
+  root.scale.setScalar([.96,.89,.93][npc])
+ }
  let torso=node(body)
  cyl(torso,cloth,0,.313,0,.295,.25,.546,10).scale.z*=.74
  cyl(torso,navy,0,.024,0,.245,.232,.17).scale.z*=.8
  cyl(torso,leather,0,.095,0,.26,.26,.086).scale.z*=.8
  box(torso,0xffbb39,0,.095,-.193,.12,.08,.037)
  cyl(torso,skin,0,.606,0,.155,.145,.22)
+ if(villager){
+  for(const k of [-1,1]){
+   box(torso,leather,k*.184,.352,-.17,.052,.455,.049,-k*.078)
+   ball(torso,0xffd156,k*.18,.396,-.204,.037)
+  }
+  box(torso,npc===2?0xffde8a:navy,0,.261,-.19,.31,.294,.041)
+  box(torso,leather,0,.24,-.21,.179,.088,.024)
+ }else{
  let back=node(torso,0,.335,.245)
  box(back,0x793c1b,0,0,0,.484,.505,.218)
  box(back,0xe68b22,0,-.01,.028,.459,.465,.246)
@@ -26,8 +42,9 @@ export function explorer(scene){
  box(back,0xffd675,a*.95,.091,.19,.047,.046,.026)
  stick(back,0x65ded4,[k*.295,-.252,.091],[k*.307,-.252,.091],.068)
  }
+ }
  cyl(torso,red,0,.594,0,.235,.284,.124).scale.z*=.964
- cyl(torso,0xff5334,0,.65,0,.227,.259,.074)
+ cyl(torso,villager?red:0xff5334,0,.65,0,.227,.259,.074)
  ball(torso,red,.21,.631,.211,.098,.079,.086)
  bake(torso)
  let scarf=node(body,.225,.625,.228)
@@ -37,7 +54,30 @@ export function explorer(scene){
  ball(head,skin,0,.241,0,.335,.366,.323,true)
  ball(head,hair,0,.36,.044,.384,.359,.374,true)
  ball(head,0x51281b,0,.187,.178,.324,.24,.209,true)
- for(let i=0;i<11;i++){
+ if(villager){
+  for(let i=0;i<7;i++){
+   const a=i*.9
+   ball(head,hair,.28*sin(a),.34+.035*cos(i*3),.25*cos(a),.124,.13,.109)
+  }
+  if(npc===0){
+   cyl(head,0xb52f22,0,.6,0,.24,.397,.287,11)
+   cyl(head,0xe04428,0,.494,0,.414,.421,.13,11)
+   ball(head,0xfec861,0,.76,0,.091)
+   ball(head,hair,0,.02,-.131,.23,.123,.14)
+  }else if(npc===1){
+   ball(head,0xffb323,0,.526,0,.417,.263,.402)
+   cyl(head,0xffd547,0,.479,-.036,.453,.45,.071,12)
+   box(head,0x2d4556,0,.54,-.411,.241,.15,.082)
+   ball(head,0xfff6b6,0,.54,-.466,.078,.073,.023)
+   ball(head,hair,0,.26,.38,.187,.241,.18)
+  }else{
+   cyl(head,0xffca64,0,.477,0,.588,.605,.085,14)
+   cyl(head,0xfeb447,0,.628,0,.261,.356,.254,12)
+   cyl(head,0xe74a46,0,.554,0,.34,.373,.108,12)
+   ball(head,0xffefe3,.312,.561,-.172,.083)
+   for(let k of [-1,1])ball(head,hair,.273,.117,.17,.106,.27,.15)
+  }
+ }else for(let i=0;i<11;i++){
  let a=i*2.399
  let tuft=ball(head,[0x41221c,0x5b2e20,0x69331d,0x512719][i%4],sin(a)*.247,.482+.049*sin(i*3.1),cos(a)*.236,.161,.175+.052*cos(i),.171)
  tuft.rotation.set(.1,i,.29)
@@ -50,7 +90,7 @@ export function explorer(scene){
  box(head,hair,k*.124,.304,-.289,.091,.025,.023,-k*.1)
  stick(head,0x8b3a24,[0,.089,-.294],[k*.058,.105,-.291],.01,.009)
  }
- ball(head,0xf39b61,0,.166,-.324,.039,.037,.036)
+ ball(head,villager?skin:0xf39b61,0,.166,-.324,.039,.037,.036)
  bake(head)
  const legs=[],arms=[]
  for(let k of [-1,1]){
@@ -89,7 +129,7 @@ export function explorer(scene){
  else box(g,0x708291,0,0,-.55,.149,.384,.139)
  bake(g)
  }
- function update(time,phase,speed,inAir,act,equip){
+ function update(time,phase,speed,inAir,act,equip,wave=false){
  const stride=sin(phase),step=cos(phase),walking=speed
  hip.position.y=.69+(.018-.037*abs(stride))*walking+.008*sin(time*3)
  body.rotation.x=-walking*.19-.19*act
@@ -105,6 +145,10 @@ export function explorer(scene){
  arm.rotation.x=inAir?.41:-k*stride*walking*.72+.068
  arm.rotation.z=k*(.121+(inAir?.97:0)+walking*.082)
  fore.rotation.x=.18+walking*.5
+ if(k===-1&&wave){
+  arm.rotation.z=-1.05;arm.rotation.x=.64
+  fore.rotation.x=1.79+.27*sin(time*6)
+ }
  if(k==1&&equip>=0){
  arm.rotation.x=mix(arm.rotation.x,.168,.53)+act*1.97
  fore.rotation.x=.25+act*.49

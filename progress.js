@@ -1,4 +1,5 @@
-// Island Tycoon 0.2 — persistent rules shared by the client and the tests.
+import {newTown,record,festival} from './village.js?v=03'
+// Island Tycoon 0.3 — persistent rules shared by the client and the tests.
 export const saveKey='novix-island-01'
 export const names={wood:'Дерево',rock:'Камень',coin:'Монеты',tent:'Палатка',home:'Дом',mill:'Лесопилка',shop:'Торговец',crossing:'Мост',beacon:'Маяк'}
 export const sites={
@@ -40,7 +41,7 @@ export const skills={
 export const upgrades={tool:[60,180,420,950,1800],bag:[45,130,320,680,1400]}
 export const keys=['wood','rock','coin']
 export function fresh(){
- return {version:2,wood:0,rock:0,coin:0,xp:0,home:false,mill:false,tent:false,intro:false,
+ return {version:3,town:newTown(),wood:0,rock:0,coin:0,xp:0,home:false,mill:false,tent:false,intro:false,
  crossing:false,beacon:false,plans:[],orders:0,stamps:0,day:'',paid:{},stages:{},perks:{},
  tool:0,bag:0,x:0,z:4,yaw:0,first:false,gathered:{},sound:true,quality:'auto',milled:0,lag:0}
 }
@@ -52,7 +53,7 @@ export function level(s){
 }
 export function upgradeSave(data){
  if(!data)return fresh()
- const s={...fresh(),...data,version:2}
+ const s={...fresh(),...data,version:3}
  if(!data.version){
   const rank=Math.min(50,1+Math.floor(s.xp/40))
   s.xp=xpFloor(rank)+s.xp%40
@@ -81,7 +82,7 @@ export function award(s,xp,coins=0){
  s.coin+=coins+10*n
  return n
 }
-export function saleBonus(s){return (s.beacon?20:0)+(s.stamps>=7?15:0)+(s.perks.prices||0)*5}
+export function saleBonus(s){return (festival(s)?10:0)+(s.beacon?20:0)+(s.stamps>=7?15:0)+(s.perks.prices||0)*5}
 // Keep fractions between trades so selling one item at a time has the same payout.
 const proceeds=(s,wood,rock)=>(wood*3+rock*5)*(100+saleBonus(s))+(s.change||0)
 export function saleValue(s,wood,rock){
@@ -160,7 +161,7 @@ export function deliver(s,k,stage,day=dayCode()){
  if(!job.complete)return {done:false}
  delete s.paid[k]
  if(k=='daily'){s.day=day;s.stamps++}
- else if(k=='order')s.orders++
+ else if(k=='order'){s.orders++;record(s,2)}
  else{
   s.stages[k]=stage+1
   if(stage+1===sites[k].length)s[k]=true
@@ -181,6 +182,7 @@ export function harvest(s,o,now=Date.now()){
  const count=Math.min(room(s),amount)
  const xp=o.type==='log'?3:o.south?9:6
  s[key]+=count
+ if(o.type!=='log')record(s,key==='wood'?0:1)
  s.gathered[o.id]=now+(o.type==='log'?95000:70000)
  return {count,key,xp,levels:award(s,xp)}
 }

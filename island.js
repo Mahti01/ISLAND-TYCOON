@@ -28,6 +28,8 @@ export function ground(x,z){
  hill+=smooth(8,19,x)*(1.3+1.3*cos(.33*z-.2*x)) + smooth(8,18,z)*(1.9+1.2*sin(x*.27))
  hill=mix(hill,1.76,1-smooth(3.35,6.6,max(abs(x-site.x),abs(z-site.z))))
  hill=mix(hill,2.9,1-smooth(3.5,6.5,max(abs(x-mill.x),abs(z-mill.z))))
+ const plaza=1-smooth(0,3.8,max(abs(x-16)-7.35,abs(z-14.4)-4.5))
+ hill=mix(hill,3.25,plaza)
  return mix(max(-2,c*.235),hill,f)
 }
 export function pier(x,z){return abs(z-shop.z)<1.77 && x>-13.85&&x<-1.12}
@@ -39,12 +41,14 @@ export function floor(x,z){
  if(onBridge(x,z))return max(deckHeight(z),ground(x,z))
  return pier(x,z)?max(.94,ground(x,z)):ground(x,z)}
 const pathSegments=[[0,8,-.25,4],[-.25,4,.4,.7],[.4,.7,0,-3.6],[0,-3.6,-1.7,-8],[-1.7,-8,-3.6,-10.65],[0,-3.6,4.2,-6.8],[4.2,-6.8,4,-10],[.4,.7,6,2.9],[6,2.9,10,5],[10,5,17,5],[4,-9,7,-14],[7,-14,9,-18],[0,8,-3,14],[-3,14,-4,19]]
+const lanes=[[10,5,11.48,8.85],[11.48,8.85,13.42,9.61],[13.42,9.61,13.42,15.5],[7.2,16.3,11,15.5],[11,15.5,23,15.5],[16,15.5,19,20],[0,8,7.2,16.3],[7.2,16.3,4,22]]
+const roads=[...pathSegments,...lanes]
 // Separate old spawn trails from new roads to keep the 0.1 resource IDs.
 function trailForSpawn(x,z){return trail(x,z,true)}
 export function trail(x,z,original=false){
  if(z>=37)return abs(x-4+.7*sin(z*.6))
  let l=!original&&z>18?hypot(x-4,max(0,22-z)):99
- for(const [a,b,c,e] of pathSegments){
+ for(const [a,b,c,e] of (original?pathSegments:roads)){
  let dx=c-a,dz=e-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
  l=min(l,(x-a-dx*t)**2+(z-b-dz*t)**2)
  }return sqrt(l)
@@ -418,6 +422,10 @@ export function world(scene){
  else if(rnd()<.74)add('rock',x,z,rand(.72,1.48))
  else add('log',x,z,1,rand(0,PI))
  }
+ // Clear the square after generation. Preserve IDs and respawn timers in existing saves.
+ for(const [id,x,z] of [[16,23.9,17.4],[19,9.3,20.7],[33,7.4,10.8],[44,6.1,17.3],[61,27,10],[67,20.1,21.2],[51,21.9,23.8]]){
+  const o=resources[id];o.x=x;o.z=z;o.g.position.set(x,ground(x,z)-.028,z)
+ }
  const oldSeed=seed
  for(let [x,z,type] of [[-5,49,1],[-1,46,2],[9,46,1],[15,49,2],[9,52,2],[0,52,0],[-8,54,1],[-2,56,2],[-9,60,2],[13,56,0],[19,56,1],[10,60,2],[16,61,1],[3,64,2],[8,65,0],[-2,63,0],[-5,59,1],[0,67,1],[13,63,0],[8,55,1],[1,49,2]]){
   add(['tree','palm','rock'][type],x,z,type==2?1.39:rand(4.4,6.1),rand(0,TAU))
@@ -432,7 +440,7 @@ export function world(scene){
  seed=oldSeed
  for(let i=0;i<8900;i++){
  let x=rand(-24,40),z=rand(-31,32),c=coast(x,z),l=trail(x,z),y=ground(x,z)
- if(c<.12||d(x,z,site.x,site.z)<3.15||d(x,z,mill.x,mill.z)<3.2)continue
+ if(c<.12||abs(x-16)<7.3&&abs(z-14)<4.4||d(x,z,site.x,site.z)<3.15||d(x,z,mill.x,mill.z)<3.2)continue
  if(c>3.32&&l>1.3){
  let big=rnd()<.074
  sprout(pts,cs,x,y,z,big?rand(.47,1.1):rand(.12,.43),big)
