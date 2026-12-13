@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as p from '../progress.js'
 import * as c from '../coast.js'
-import * as island from '../island.js?v=04'
+import * as island from '../island.js?v=042'
 import * as T from '../lib/three.js'
 
 const save=s=>p.upgradeSave(JSON.parse(JSON.stringify(s)))

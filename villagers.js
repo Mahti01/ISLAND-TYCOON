@@ -1,6 +1,6 @@
-import {explorer} from './hero.js?v=04'
-import {floor,clamp,sin,cos,PI} from './island.js?v=04'
-import {crew,limit} from './village.js?v=04'
+import {explorer} from './hero.js?v=042'
+import {floor,clamp,sin,cos,PI} from './island.js?v=042'
+import {crew,limit} from './village.js?v=042'
 
 // Routes follow the walkable paths. The last two numbers are rest time and facing.
 const routes=[

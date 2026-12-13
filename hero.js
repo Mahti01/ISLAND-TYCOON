@@ -1,4 +1,4 @@
-import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=04'
+import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=042'
 // Rig faces local -Z. Independent shins and forearms give each stride a planted phase.
 export function explorer(scene,npc=-1){
  let root=node(scene),hip=node(root,0,.68,0),body=node(hip),head=node(body,0,.69,-.036)
@@ -148,6 +148,10 @@ export function explorer(scene,npc=-1){
  body.rotation.y=.098*stride*walking+.27*act
  head.rotation.x=walking*.104+.024*sin(time*1.98)
  head.rotation.y=.075*cos(time*1.73)-body.rotation.y*.7
+ if(villager){
+  head.rotation.y+=(1-walking)*.25*sin(time*1.28+npc)
+  head.rotation.x+=wave?.098*sin(time*4):.028*sin(time*2.2)
+ }
  scarf.rotation.x=-.088*sin(time*4)-walking*(.81+.14*stride)
  for(let {thigh,shin,k} of legs){
  thigh.rotation.x=inAir?.36+k*.44:walking*(k*.78*stride+.21)+act*.073

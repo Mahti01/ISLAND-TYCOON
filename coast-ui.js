@@ -1,6 +1,6 @@
-import * as C from './coast.js?v=04'
-import {level,award} from './progress.js?v=04'
-import {icon} from './icons.js?v=04'
+import * as C from './coast.js?v=042'
+import {level,award} from './progress.js?v=042'
+import {icon} from './icons.js?v=042'
 
 const stock=a=>Object.entries(a).filter(([,v])=>v).map(([k,v])=>'<span>'+icon(k)+v+'</span>').join('')
 export function net(s){

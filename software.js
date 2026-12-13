@@ -1,7 +1,7 @@
 // Triangle rasterizer for browsers with no WebGL2 context. The same geometry,
 // transforms and depth rules are used for gameplay in either renderer.
 import * as T from './lib/three.js'
-import {coast,clamp} from './island.js?v=04'
+import {coast,clamp} from './island.js?v=042'
 const {min,max,abs,sqrt,floor,ceil,round,sin,cos}=Math
 const bufferColor=(r,g,b)=>0xff000000|(b<<16)|(g<<8)|r
 const channel=x=>min(255,round(255*Math.pow(max(0,x),.45)))
@@ -25,7 +25,7 @@ function prepare(m){
  let rgb=m.material.color,r=c?(c[u]+c[v]+c[w])/3:rgb.r,g=c?(c[u+1]+c[v+1]+c[w+1])/3:rgb.g,b=c?(c[u+2]+c[v+2]+c[w+2])/3:rgb.b
  for(let side of [1,-1]){
  let f=max(0,dot*side),top=normal.y*side
- row.colors.push(bufferColor(channel(r*(.495+.098*top+.73*f)),channel(g*(.511+.11*top+.66*f)),channel(b*(.575+.13*top+.52*f))))
+ row.colors.push(bufferColor(channel(r*(.495+.098*top+.79*f)),channel(g*(.511+.11*top+.66*f)),channel(b*(.616+.13*top+.437*f))))
  }
  for(let p of [u,v,w]){
  let id=idx?p:round(a[p]*10000)+','+round(a[p+1]*10000)+','+round(a[p+2]*10000)
@@ -74,8 +74,8 @@ export function software(canvas){
  const skyColor=new Uint32Array(500),waterColor=new Uint32Array(500)
  for(let i=0;i<500;i++){
  const a=clamp(sqrt(i/290)),d=clamp(i/380)
- skyColor[i]=bufferColor(208-147*a,244-58*a,255-6*a)
- waterColor[i]=bufferColor(77-66*clamp(d*3),231-99*sqrt(d),215-18*d)
+ skyColor[i]=bufferColor(255-186*a,243-57*a,222+32*a)
+ waterColor[i]=bufferColor(86-77*clamp(d*3),238-128*sqrt(d),219-34*d)
  }
  let w,h,hw,hh,focal,depth,pix,data,ratio=1,seaTime=0,baseDepth,basePixels,cacheReady=false
  const baseView=new T.Matrix4()
@@ -175,7 +175,12 @@ export function software(canvas){
  }
  const s=wave[(u*428+v*1247+speed)&2047]+wave[(v*1919-speed+u*181)&2047]+wave[(v*921+speed*2-u*206)&2047]
  let r=waterColor[min(499,max(0,(-c+.22*s)*17|0))]
- if(abs(c+.26+s*.117)<.133||abs(c+1.4+s*.154)<.054||s>2.56)r=0xfffff8dd
+ if(c<0&&c>-5&&abs(s)<.18)r+=0x050b0e
+ if(sea<.029){
+  const haze=clamp((1/sea-35)/83)*clamp((-c-3)/12)
+  r=bufferColor((r&255)*(1-haze)+193*haze,(r>>8&255)*(1-haze)+226*haze,(r>>16&255)*(1-haze)+239*haze)
+ }
+ if(abs(c+.26+s*.117)<.133||abs(c+1.4+s*.154)<.054||s>2.56&&sea>.018)r=0xfffff8dd
  else if(s>1.45)r+=0x080908
  pix[index]=r;continue
  }

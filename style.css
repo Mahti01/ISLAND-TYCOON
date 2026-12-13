@@ -324,3 +324,25 @@ h2{font-size:25px;margin:0;color:var(--gold)}
  #dockTitle{font-size:15px;padding:6px 15px}
 }
 @media(max-width:355px){#dockTitle{font-size:14px;padding:8px 10px}}
+
+/* Sea glass and brass trim */
+#quest,#profile,#nav .round,#wallet span,#near button,.slot:not(.active){
+ background:linear-gradient(155deg,#204f60f5,#0b2a3ef2 83%);
+ border-color:#c8fff775;
+ box-shadow:inset 0 2px #e2ffff1f,0 3px #07243fa1,0 6px 12px #112c4636
+}
+#quest .qnumber{color:#8fe7de;font-weight:900}
+#quest .goalFill{padding-bottom:4px;position:relative}
+.goalFill::after{content:"";position:absolute;inset:auto 0 0;height:3px;border-radius:4px;background:linear-gradient(90deg,#61eac3 var(--done),#061f32a6 var(--done))}
+#mini{border-color:#ffe8a6;box-shadow:0 0 0 3px #12354a,0 5px 10px #09283c77}
+#mini i,#near button kbd{background:#ffda76;color:#163245}
+#near button svg{width:22px;height:22px}
+#near button{border-color:#ffd479}
+#panel{border-color:#baffec88;background:linear-gradient(#1b4f64,#102c43 85%)}
+#panel header{background:linear-gradient(#1b4f64 85%,#1b4f6400)}
+#content button:not(.primary){box-shadow:inset 0 1px #ffffff20,0 2px #091e303d}
+#content button.primary:not(:disabled){background:linear-gradient(#ffe281,#ffbb3c)}
+#start{background:radial-gradient(ellipse at 50% 140%,#ffdd9a 20%,#2dd3be 45%,#1176a1 80%,#123c65)}
+#start span{letter-spacing:.065em}
+@media(max-height:550px){#quest .goalFill{padding-bottom:0}.goalFill::after{display:none}}
+@media(max-width:370px){#near button svg{display:none}}

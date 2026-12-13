@@ -1,17 +1,18 @@
-import * as C from './coast.js?v=04'
-import {coastMenu,net} from './coast-ui.js?v=04'
-import {coastLots,equipment} from './harbor.js?v=04'
-import {eastBridge,connectEast} from './island.js?v=04'
-import * as V from './village.js?v=04'
-import {villagers} from './villagers.js?v=04'
-import {activeLots} from './plaza.js?v=04'
-import {villagePanel,villageSummary} from './village-ui.js?v=04'
-import {landmarks} from './landmarks.js?v=04'
-import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=04'
+import {garden} from './scenery.js?v=042'
+import * as C from './coast.js?v=042'
+import {coastMenu,net} from './coast-ui.js?v=042'
+import {coastLots,equipment} from './harbor.js?v=042'
+import {eastBridge,connectEast} from './island.js?v=042'
+import * as V from './village.js?v=042'
+import {villagers} from './villagers.js?v=042'
+import {activeLots} from './plaza.js?v=042'
+import {villagePanel,villageSummary} from './village-ui.js?v=042'
+import {landmarks} from './landmarks.js?v=042'
+import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=042'
 import * as T from './lib/three.js'
-import {icon} from './icons.js?v=04'
-import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=04'
-import {explorer} from './hero.js?v=04'
+import {icon} from './icons.js?v=042'
+import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=042'
+import {explorer} from './hero.js?v=042'
 const $=s=>document.querySelector(s), set=(id,fn)=>$(id).onclick=fn
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const canvas=$('#screen'),scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,220)
@@ -33,13 +34,14 @@ if(gl){
  renderer.shadowMap.autoUpdate=false
  renderer.outputColorSpace=T.SRGBColorSpace
 }else{
- const {software}=await import('./software.js?v=04');renderer=software(canvas)
+ const {software}=await import('./software.js?v=042');renderer=software(canvas)
 }
-const sun=new T.DirectionalLight(0xffefd8,2.18);sun.position.set(-23,39,19);sun.castShadow=true
+const sun=new T.DirectionalLight(0xffe6bf,2.32);sun.position.set(-23,39,19);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:110});sun.shadow.camera.updateProjectionMatrix()
-sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.028;sun.shadow.radius=2
-scene.add(sun,sun.target,new T.HemisphereLight(0xfffaff,0xffddb5,1.67))
+sun.shadow.radius=2.4;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.019
+scene.add(sun,sun.target,new T.HemisphereLight(0xcceaff,0xffdba8,1.72))
 const worldData=world(scene),{resources,obstacles}=worldData
+const animateGarden=garden(scene)
 const hero=explorer(scene),player=hero.root
 player.traverse(o=>{o.castShadow=false;o.userData.hero=true})
 const shadowImg=document.createElement('canvas');shadowImg.width=shadowImg.height=64
@@ -150,7 +152,7 @@ function nearSite(kind){
  return hypot(max(0,Math.abs(p.x-q.x)-2.38),max(0,Math.abs(p.z-q.z)-1.96))<1.65
 }
 function goalRows(g){
- let line=(txt,b='',img='')=>'<span>'+(img?icon(img):'')+txt+'<b>'+b+'</b></span>'
+ let line=(txt,b='',img='',ratio=null)=>'<span'+(ratio==null?'':' class="goalFill" style="--done:'+100*ratio+'%"')+'>'+(img?icon(img):'')+txt+'<b>'+b+'</b></span>'
  if(g==='plans')return line('Сундуки',state.plans.length+' / 3','chest')
  if(g==='intro')return line('Найди торговца','','coin')
  if(g==='tools')return line('Инструменты',min(state.coin,60)+' / 60','coin')
@@ -160,7 +162,7 @@ function goalRows(g){
  let html=g==='freight'?line('Заказы',state.orders+' / 4','quest'):''
  return html+keysList.filter(k=>job.total[k]).map(k=>{
   const have=job.total[k]-job.due[k]+job.offer[k]
-  return line(names[k],'<em class="'+(have==job.total[k]?'ready':'')+'">'+have+' / '+job.total[k]+'</em>',k)
+  return line(names[k],'<em class="'+(have==job.total[k]?'ready':'')+'">'+have+' / '+job.total[k]+'</em>',k,have/job.total[k])
  }).join('')
 }
 let pinTarget
@@ -240,7 +242,7 @@ function nearest(){
  if(jobActive)answer={kind:'working',text:'Отменить',img:'close'}
  if(target?.kind===answer?.kind&&target?.o===answer?.o&&target?.i===answer?.i&&target?.text===answer?.text&&target!==undefined)return
  target=answer
- $('#near').innerHTML=target?'<button><kbd>E</kbd>'+target.text+'</button>':''
+ $('#near').innerHTML=target?'<button><kbd>E</kbd>'+icon(target.img)+target.text+'</button>':''
  if(target)set('#near button',act)
  $('#action').innerHTML=icon(target?.img||'hand')
 }
@@ -450,6 +452,7 @@ function waterView(){
  camera.updateMatrixWorld()
 }
 function displayWorld(dt){
+ animateGarden(time,player.position)
  gear.sail(state,time,trip);gear.showCast(castLine,time)
  if(!onSea()){follow(dt);mark();renderer.render(scene,camera);return}
  updateCameraTrees(new Set())
@@ -491,7 +494,7 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v0.4.1<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v0.4.2<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
  title('Новая игра');p('Твои постройки, ресурсы и улучшения на острове будут удалены.')
  btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=fresh();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap()})

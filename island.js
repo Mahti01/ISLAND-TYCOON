@@ -113,7 +113,7 @@ export function bake(group){
  })
  group.clear();return tris(group,p,colors)
 }
-const sand=col(0xffdb91), dune=col(0xffedb5),grass=col(0x9acd43),grass2=col(0x58b643)
+const sand=col(0xf3bd74), dune=col(0xffe6aa),grass=col(0x98ce44),grass2=col(0x37a357)
 function makeLand(parent,south=false,east=false){
  const g=east?new T.PlaneGeometry(41,42,99,102):south?new T.PlaneGeometry(48,38,103,84):new T.PlaneGeometry(90,86,222,212)
  g.rotateX(-PI/2);g.translate(east?65:south?4:6,0,east?4:south?55:-3)
@@ -121,11 +121,13 @@ function makeLand(parent,south=false,east=false){
  for(let i=0;i<pos.count;i++){
  let x=pos.getX(i)+rand(-.089,.089),z=pos.getZ(i)+rand(-.089,.089),h=(east?x<45:south?z<37:z>37||x>=45)?-2:ground(x,z),c=coast(x,z),l=trail(x,z)
  let noise=sin(x*1.67+cos(z*2))*cos(z*1.7+sin(x))*.33+sin(x*.87-z)*.2+rand(-.21,.21)
- let a=smooth(2.8,4.1,c+noise)*smooth(1,1.63,l+noise*.65)
+ let a=smooth(2.35,4,c+noise)*smooth(.81,1.55,l+noise*.78)
+ h+=a*.068*sin(x*2.7+z)*cos(z*2.85-x)
  let tint=sand.clone().lerp(dune,.5+.28*sin(z*1.38+x*.7)).lerp(grass.clone().lerp(grass2,.44+.29*cos(x*.67+sin(z))+.19*sin(z*1.4)+noise*.31),a)
  if(east)tint.lerp(col(0xcc9b32),a*(.36+.24*cos(z*.48+x*.25)))
+ if(l<1.6&&c>2)tint.lerp(col(0xda9453),.25*(1+sin(l*8+noise*2.3))*(1-a))
  if(c<1)tint.lerp(col(0xdcb77c),smooth(1,-.05,c))
- tint.multiplyScalar(rand(.947,1.04));colors.push(...tint.toArray())
+ tint.multiplyScalar(rand(.90,1.05));colors.push(...tint.toArray())
  pos.setXYZ(i,x,h,z)
  }
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
@@ -149,9 +151,12 @@ function ocean(scene){
  float depth=-c+w*.09;
  vec3 sea=mix(vec3(.32,.918,.84),vec3(.035,.76,.82),smoothstep(.0,5.,depth));
  sea=mix(sea,vec3(.06,.48,.76),smoothstep(4.,24.,depth));
- sea+=w*.014;
+ float swash=sin(uv.x*3.+uv.y*1.6+t*.67+sin(uv.y*3.))+sin(uv.y*3.8-uv.x*2.7-t*.9);
+ sea+=w*.019+vec3(.11,.095,.054)*(1.-smoothstep(.0,.36,abs(swash)))*(1.-smoothstep(.8,6.,depth));
+ sea=mix(sea,vec3(.025,.305,.63),smoothstep(10.,46.,depth));
  float foam=1.-smoothstep(.105,.18,abs(depth-.29-.16*sin(t*1.5+uv.y*.76)));
  foam+=.65*(1.-smoothstep(.02,.068,abs(depth-1.6-.41*sin(t+uv.y*.9))))*smoothstep(.0,1.6,w);
+ foam+=.52*(1.-smoothstep(.04,.09,abs(depth-.64-.18*sin(uv.x+t*1.5))))*smoothstep(-.4,.75,swash);
  vec2 p=uv*vec2(.85,4.5)+vec2(t*.48,t*.52);
  vec2 q=fract(p)-.5;
  float spark=(1.-smoothstep(.25,.36,length(q*vec2(1.,2.1))))*step(.91,hash(floor(p)))*(.62+.38*sin(t*2.+uv.y*25.));
@@ -161,13 +166,13 @@ function ocean(scene){
  let m=new T.Mesh(geometry,mat);scene.add(m);return mat.uniforms.t
 }
 function sky(scene){
- scene.background=col(0x92e3ff);scene.fog=new T.FogExp2(0xb4e4f7,.0143)
+ scene.background=col(0x92e3ff);scene.fog=new T.FogExp2(0xffefd6,.0129)
  let dome=new T.Mesh(new T.SphereGeometry(195,40,22),new T.ShaderMaterial({depthWrite:false,side:T.BackSide,vertexShader:`
  varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
  varying vec3 v;void main(){vec3 n=normalize(v);
- vec3 c=mix(vec3(.85,.96,1.),vec3(.22,.74,.98),pow(smoothstep(-.05,.32,n.y),.52));
+ vec3 c=mix(vec3(1.,.955,.86),vec3(.27,.75,1.),pow(smoothstep(-.05,.32,n.y),.52));
  c=mix(c,vec3(.11,.47,.89),smoothstep(.24,1.,n.y));
- float sun=max(0.,dot(n,normalize(vec3(-.72,.38,-.7))));c+=vec3(.95,.74,.33)*pow(sun,64.)*.48+vec3(1.,.94,.69)*smoothstep(.9983,.99865,sun);
+ float sun=max(0.,dot(n,normalize(vec3(-.58,.53,.49))));c+=vec3(.95,.74,.33)*pow(sun,64.)*.48+vec3(1.,.94,.69)*smoothstep(.9983,.99865,sun);
  gl_FragColor=vec4(c,1.);}`}))
  scene.add(dome)
  let clouds=node(scene)
@@ -337,6 +342,14 @@ function cliffs(g,obstacles){
  cyl(k,pick([0x847978,0x90817a,0xb0957f,0x937d6c]),u,b*.48-.3,v,a*.71,a*1.13,b+.75,7)
  cyl(k,0x549334,u,b*.99-.21,v,a*.79,a*.7,.68,7)
  ball(k,pick([0x63b733,0x7dc936,0x3da141]),u,b,v,a*.83,.68,a*.83)
+ if(i%2===0){
+  for(let j=0;j<4;j++){
+   const a=j*1.57+i
+   const x=u+cos(a)*r*.43,z=v+sin(a)*r*.43
+   stick(k,0x358140,[x,b,z],[x+.09,b*(.72+.05*j),z+.12],.16,.045,5)
+   for(let q=1;q<=3;q++)ball(k,q%2?0x459845:0x76ad39,x+.12*sin(q),b*(1-q*.065),z+.11*q,.27,.39,.27)
+  }
+ }
  if(i%3==0)broadleaf(node(k,u,b,v),rand(1.7,3.2))
  }
  }
@@ -346,7 +359,7 @@ function cliffs(g,obstacles){
  ball(g,0xf5ffff,x,.21,-26.29,rand(.43,1.07),rand(.29,.92),rand(.7,1.7))
  }
 }
-export function structure(scene,type,built){
+export function structure(scene,type,built,finish){
  const pos=type=='home'?site:mill, h=ground(pos.x,pos.z)
  const g=node(scene,pos.x,h,pos.z)
  if(!built){
@@ -383,12 +396,13 @@ export function structure(scene,type,built){
  for(let k of [-1,1]){
  let b=node(g,k*1.23,3.46,0);b.rotation.z=-k*.48
  for(let i=0;i<8;i++)box(b,type=='home'?(i%2?0xd34827:0xf16a36):0x208b9b,(i-3.5)*.36,.05,0,.38,.16,4.6)
+ for(let i=-3;i<=3;i++)box(b,type==='home'?0xb83f29:0x146578,0,.135,i*.61,2.88,.047,.048)
  for(let l of [-1,1])box(b,0xffdc98,0,0,l*2.305,2.99,.23,.15)
  if(type=='home'){
  box(g,0x80472a,k*1.26,1.96,1.582,1.01,1.11,.1)
  box(g,0x54b8d0,k*1.26,1.96,1.65,.85,.96,.08)
- box(g,0xffedb5,k*1.26,1.96,1.714,.077,.96,.06)
- box(g,0xffedb5,k*1.26,1.96,1.712,.88,.075,.06)
+ box(g,0xffe6aa,k*1.26,1.96,1.714,.077,.96,.06)
+ box(g,0xffe6aa,k*1.26,1.96,1.712,.88,.075,.06)
  }else logs(node(g,k*1.14,.65,.16),1.27)
  }
  if(type=='home'){
@@ -398,6 +412,7 @@ export function structure(scene,type,built){
  box(g,0xc47a41,1.43,3.72,-.83,.56,1.77,.57)
  box(g,0x774433,1.43,4.66,-.83,.71,.22,.71)
  }
+ finish?.(g,type==='home')
  box(g,0x9f542a,0,.23,2.33,1.85,.42,.75)
  }
  bake(g);return g
@@ -442,6 +457,36 @@ export function world(scene){
   if(z>37)for(let k of [-1,1])cyl(g,0x3cdedb,k*.29,s*.98,0,.03,.19,.67,5).rotation.z=-k*.48
  }
  if(type=='log'){logs(g,s);g.rotation.y=angle;r=.39}
+ const id=resources.length
+ if(type==='tree'||type==='palm'){
+  for(let j=0;j<6;j++){
+   const a=j*1.047+angle
+   stick(g,0x844933,[0,.38,0],[.69*cos(a),.019,.69*sin(a)],.121,.019,5)
+  }
+  if(type==='tree'){
+   const palette=[0xff8c32,0xff6582,0xfac931]
+   for(let j=0;j<12;j++){
+    const a=2.4*j
+    ball(g,palette[id%3],.345*s*cos(a),s*(.65+.13*sin(3*a)),.345*s*sin(a),.126,.15,.126)
+   }
+   for(const m of g.children)if(m.position.y>.61*s&&m.scale.x>.5){
+    m.material=m.material.clone()
+    m.material.color.lerp(col([0x92be28,0x107751,0x49a746][id%3]),.39)
+    m.scale.y*=id%3===1?1.18:.93
+   }
+  }
+ }
+ if(type==='rock'){
+  for(let j=0;j<7;j++){
+   const a=j*2.39
+   ball(g,j%2?0x767587:0xe6be93,.86*s*cos(a),.06,.86*s*sin(a),.16,.119,.14)
+  }
+  for(const [j,m] of g.children.slice(0,5).entries()){
+   m.material=m.material.clone()
+   m.material.color.lerp(col([0x887d77,0x50687f,0x665d82][id%3]),.42)
+   if(j===0)ball(g,0x98bc40,0,m.position.y+m.scale.y*.85,0,.42*s,.156*s,.45*s)
+  }
+ }
  bake(g)
  let o={id:resources.length,type,south:z>37,x,z,r,g,ready:0,scale:s,angle,lean}
  resources.push(o);obstacles.push(o)
@@ -507,9 +552,26 @@ export function world(scene){
  for(let j=0;j<3;j++)sprout(pts,cs,x+j*.25,y,z+.23*j,rand(.5,1.25),true)
  for(let j=0;j<5;j++)bloom(flowers,x+rand(-.49,.59),y,z+rand(.4,.83),rand(.11,.18))
  }
+ // Enrich the verge without consuming any of the resource generator stream.
+ for(let i=0;i<5800;i++){
+  const x=rand(-15,82),z=rand(-22,70),l=trail(x,z)
+  if(l<1.2||coast(x,z)<2.6||abs(x-16)<8&&abs(z-14)<5)continue
+  const y=ground(x,z)
+  for(let j=0;j<3;j++)sprout(pts,cs,x+rand(-.25,.25),y,z+rand(-.25,.25),rand(.18,.57))
+  if(i%21===0)bloom(flowers,x,y,z,rand(.09,.18))
+ }
  let foliage=tris(scene,pts,cs);foliage.castShadow=false
+ const breeze={value:0},pos=foliage.geometry.attributes.position
+ const weight=new Float32Array(pos.count)
+ for(let i=0;i<pos.count;i++)weight[i]=max(0,pos.getY(i)-ground(pos.getX(i),pos.getZ(i)))
+ foliage.geometry.setAttribute('sway',new T.BufferAttribute(weight,1))
+ foliage.material=material.clone()
+ foliage.material.onBeforeCompile=shader=>{
+  shader.uniforms.breeze=breeze
+  shader.vertexShader='uniform float breeze; attribute float sway;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sway * (.075*sin(breeze*1.8 + position.x + position.z*.43)+.029*sin(breeze*3.1-position.z));')
+ }
  bake(statics);bake(flowers).userData.detail=true;foliage.userData.detail=true
- for(let i=0;i<8;i++){
+ for(let i=0;i<12;i++){
  let g=node(scene),w=[]
  for(let k of [-1,1]){
  let wing=node(g);w.push(wing)
@@ -522,11 +584,11 @@ export function world(scene){
  for(let b of boats)b.traverse(o=>o.userData.dynamic=true)
  for(let bird of birds)bird.g.traverse(o=>o.userData.dynamic=true)
  function animate(time){
- t.value=time;clouds.rotation.y=time*.001
+ t.value=breeze.value=time;clouds.rotation.y=time*.0025
  boats.forEach((g,i)=>{g.position.y=.12*sin(time*1.6+i);g.rotation.z=.04*sin(time*1.67+i)})
  birds.forEach(({g,w},i)=>{
  let a=time*.099+i*.77
- g.position.set(-6+sin(a)*(14+i),6+.51*i+cos(a*3.1),-13+cos(a)*15)
+ g.position.set((i>=8?64:-6)+sin(a)*(14+i),6+.51*(i%8)+cos(a*3.1),(i>=8?4:-13)+cos(a)*15)
  g.rotation.y=a+PI/2
  w[0].rotation.z=.34*sin(time*4+i);w[1].rotation.z=-w[0].rotation.z
  })

@@ -1,5 +1,5 @@
-import {newSea,built,specialWork} from './coast.js?v=04'
-import {newTown,record,festival} from './village.js?v=04'
+import {newSea,built,specialWork} from './coast.js?v=042'
+import {newTown,record,festival} from './village.js?v=042'
 // Island Tycoon 0.4 — persistent rules shared by the client and the tests.
 export const saveKey='novix-island-01'
 export const names={wood:'Дерево',rock:'Камень',coin:'Монеты',tent:'Палатка',home:'Дом',mill:'Лесопилка',shop:'Торговец',crossing:'Мост',beacon:'Маяк'}

@@ -1,6 +1,6 @@
 import * as T from './lib/three.js'
-import {box,ball,cyl,stick,node,bake,ground,eastDeck,sin,cos,PI,TAU,clamp} from './island.js?v=04'
-import {built,locations,nibble} from './coast.js?v=04'
+import {box,ball,cyl,stick,node,bake,ground,eastDeck,sin,cos,PI,TAU,clamp} from './island.js?v=042'
+import {built,locations,nibble} from './coast.js?v=042'
 const brown=0x8c4522,oak=0xd98b49,dark=0x613121,ivory=0xffedc4,sea=0x008d9c,red=0xf45027,gold=0xffba24,iron=0x42546a
 
 export function coastLots(s){

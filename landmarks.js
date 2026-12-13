@@ -1,7 +1,8 @@
-import {buildHarbor} from './harbor.js?v=04'
-import {buildPlaza} from './plaza.js?v=04'
+import {fittings} from './scenery.js?v=042'
+import {buildHarbor} from './harbor.js?v=042'
+import {buildPlaza} from './plaza.js?v=042'
 import * as T from './lib/three.js'
-import {node,ball,box,cyl,stick,bake,ground,structure,site,mill,beacon,plans,deckHeight,connectCape,sin,cos,PI} from './island.js?v=04'
+import {node,ball,box,cyl,stick,bake,ground,structure,site,mill,beacon,plans,deckHeight,connectCape,sin,cos,PI} from './island.js?v=042'
 const gold=0xffc33e,trim=0xffe6aa,wood=0x8c4a26,rail=0xb36a31,dark=0x50342b,sea=0x0aa4a5,blue=0x185877
 function flag(g,x,y,z,tint=0xf4462e,h=2.7){
  stick(g,dark,[x,y,z],[x,y+h,z],.05)
@@ -115,11 +116,11 @@ export function landmarks(scene,s){
   const g=node(scene,x,y,z);draw(g);bake(g);built.push(g);return g
  }
  if(s.home||!s.tent){
-  const g=structure(scene,'home',s.home)
+  const g=structure(scene,'home',s.home,fittings)
   if(!s.home){flag(g,-2,.6,-1.6);bake(g)}
   built.push(g)
  }else create(site.x,ground(site.x,site.z),site.z,g=>s.stages.home?timber(g,s.stages.home):tent(g))
- if(s.mill||!s.stages.mill)built.push(structure(scene,'mill',s.mill))
+ if(s.mill||!s.stages.mill)built.push(structure(scene,'mill',s.mill,fittings))
  else create(mill.x,ground(mill.x,mill.z),mill.z,g=>timber(g,s.stages.mill))
  if(s.intro&&!s.home)plans.forEach(({x,z},i)=>{if(!s.plans.includes(i))create(x,ground(x,z),z,chest)})
  create(0,0,0,g=>buildHarbor(g,s))
@@ -144,6 +145,22 @@ export function landmarks(scene,s){
    void main(){gl_FragColor=vec4(1.,.84,.39,.61*strength*strength);}`
   })
  }
+ const smoke=[]
+ function chimney(x,y,z){
+  for(let j=0;j<5;j++){
+   const g=create(x,y,z,g=>ball(g,0xf9eed7,0,0,0,.22,.21,.23))
+   g.children[0].userData.dynamic=true;g.children[0].castShadow=false
+   smoke.push({x,y,z,j,g})
+  }
+ }
+ if(s.home)chimney(site.x+1.43,ground(site.x,site.z)+4.78,site.z-.83)
+ if(s.sea?.steps.forge)chimney(59.71,ground(60.5,1.55)+4.17,1.55)
  return {dispose(){light?.children[0].material.dispose();for(const g of built){scene.remove(g);g.children[0]?.geometry.dispose()}},
-  animate(t){if(light)light.rotation.y=t*.71}}
+  animate(t){
+   for(const {x,y,z,j,g} of smoke){
+    const f=(t*.285+j*.2)%1
+    g.position.set(x+f*f*1.51+.12*sin(7*f+t),y+f*2.87,z+.21*sin(f*6+t))
+    g.scale.setScalar(.04+1.06*sin(f*PI))
+   }
+   if(light)light.rotation.y=t*.71}}
 }

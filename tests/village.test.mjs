@@ -5,7 +5,7 @@ import * as v from '../village.js'
 import {activeLots} from '../plaza.js'
 import {villagers} from '../villagers.js'
 import * as T from '../lib/three.js'
-import {floor,coast,world as island} from '../island.js?v=04'
+import {floor,coast,world as island} from '../island.js?v=042'
 
 const home=()=>({...p.fresh(),home:true,coin:500})
 const saved=s=>p.upgradeSave(JSON.parse(JSON.stringify(s)))
