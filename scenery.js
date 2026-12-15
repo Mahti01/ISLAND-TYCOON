@@ -1,5 +1,5 @@
 // Decorative geometry has a private random stream so saved resource IDs stay stable.
-import {node,ball,box,cyl,stick,bake,ground,coast,trail,PI,sin,cos} from './island.js?v=042'
+import {node,ball,box,cyl,stick,bake,ground,coast,trail,PI,sin,cos} from './island.js?v=120'
 const oak=0xa65b32,cream=0xffefc6,iron=0x304354,teal=0x098887
 export function garden(scene){
  let seed=42708

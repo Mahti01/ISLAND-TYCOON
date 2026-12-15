@@ -11,6 +11,7 @@ export const site={x:4,z:-10},shop={x:-4.8,z:-10.6},mill={x:17,z:5}
 export const crossing={x:4,z:31.3},beacon={x:4,z:58}
 export const plans=[{x:8,z:-19,name:'Водопад'},{x:27,z:-4,name:'Восточный склон'},{x:-5,z:20,name:'Южная роща'}]
 export function coast(x,z){
+ if(x>28&&z>39)return 10.1-hypot(x-(x<56?42:70),z-54)+.6*sin(z*.95+x*.33)+.45*cos(x*1.1)
  if(x>=45)return 17.1-hypot(x-65,(z-4)*.96)+.52*cos(x*.61+z*.37)+.61*sin(z*.58)
  if(z>=37)return 15-hypot((x-4)*.79,z-55)+.65*cos(x*.59-z*.31)+.75*sin(z*.49)
 
@@ -21,6 +22,7 @@ export function coast(x,z){
 }
 export function ground(x,z){
  const c=coast(x,z), f=smooth(-1,7.8,c)
+ if(x>28&&z>39)return mix(max(-2,c*.29),1.92+.19*cos(z*.8+x)*smooth(2,5,abs(z-54)),smooth(0,5,c))
  if(x>=45){
   const high=2.88+.48*sin(x*.62+z*.27)+.49*cos(z*.76)+smooth(4,15,4-z)*2.65
   const town=1-smooth(0,3,max(abs(x-65)-7.4,abs(z-2)-3.4))
@@ -37,6 +39,10 @@ export function ground(x,z){
  hill=mix(hill,2.9,1-smooth(3.5,6.5,max(abs(x-mill.x),abs(z-mill.z))))
  const plaza=1-smooth(0,3.8,max(abs(x-16)-7.35,abs(z-14.4)-4.5))
  hill=mix(hill,3.25,plaza)
+ if(z>6&&z<15&&abs(x+1)<4)hill=mix(hill,1.58,1-smooth(2,3.8,max(abs(x+1),abs(z-10.7))))
+ if(z<5&&z>-3&&abs(x-10.3)<4)hill=mix(hill,1.74,1-smooth(2,3.65,max(abs(x-10.3),abs(z-1.3))))
+ if(z>21&&abs(x-15.6)<4)return mix(mix(max(-2,c*.235),hill,f),3.08,(1-smooth(2.1,3.8,max(abs(x-15.6),abs(z-25.9))))*smooth(.2,2,c))
+ if(z>22&&abs(x+.5)<4)return mix(mix(max(-2,c*.235),hill,f),1.44,(1-smooth(2,3.8,max(abs(x+.5),abs(z-26.8))))*smooth(.1,1.65,c))
  return mix(max(-2,c*.235),hill,f)
 }
 export function pier(x,z){
@@ -313,7 +319,7 @@ function boat(scene,x,z,yaw,s){
  tris(g,pts,cs);bake(g);return g
 }
 function vista(g){
- for(let [x,z,r] of [[-14,-54,7],[25,-55,13],[-58,12,10],[-45,49,11],[77,-34,8],[39,63,18]]){
+ for(let [x,z,r] of [[-14,-54,7],[25,-55,13],[-58,12,10],[-45,49,11],[77,-34,8],[50,94,18]]){
  let p=node(g,x,0,z)
  cyl(p,0xf8ce77,0,.26,0,r*.75,r,1)
  for(let i=0;i<14;i++){
@@ -506,7 +512,7 @@ export function world(scene){
  else add('log',x,z,1,rand(0,PI))
  }
  // Clear the square after generation. Preserve IDs and respawn timers in existing saves.
- for(const [id,x,z] of [[16,23.9,17.4],[19,9.3,20.7],[33,7.4,10.8],[44,6.1,17.3],[61,27,10],[67,20.1,21.2],[51,21.9,23.8]]){
+ for(const [id,x,z] of [[16,23.9,17.4],[19,9.3,20.7],[33,7.4,10.8],[44,6.1,17.3],[61,27,10],[67,20.1,21.2],[51,21.9,23.8],[38,-4.4,26.2]]){
   const o=resources[id];o.x=x;o.z=z;o.g.position.set(x,ground(x,z)-.028,z)
  }
  const oldSeed=seed

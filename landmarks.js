@@ -1,8 +1,8 @@
-import {fittings} from './scenery.js?v=042'
-import {buildHarbor} from './harbor.js?v=042'
-import {buildPlaza} from './plaza.js?v=042'
+import {fittings} from './scenery.js?v=120'
+import {buildHarbor} from './harbor.js?v=120'
+import {buildPlaza} from './plaza.js?v=120'
 import * as T from './lib/three.js'
-import {node,ball,box,cyl,stick,bake,ground,structure,site,mill,beacon,plans,deckHeight,connectCape,sin,cos,PI} from './island.js?v=042'
+import {node,ball,box,cyl,stick,bake,ground,structure,site,mill,beacon,plans,deckHeight,connectCape,sin,cos,PI} from './island.js?v=120'
 const gold=0xffc33e,trim=0xffe6aa,wood=0x8c4a26,rail=0xb36a31,dark=0x50342b,sea=0x0aa4a5,blue=0x185877
 function flag(g,x,y,z,tint=0xf4462e,h=2.7){
  stick(g,dark,[x,y,z],[x,y+h,z],.05)

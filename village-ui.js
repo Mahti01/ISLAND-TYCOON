@@ -1,6 +1,6 @@
-import * as V from './village.js?v=042'
-import {icon} from './icons.js?v=042'
-import {names,room,award} from './progress.js?v=042'
+import * as V from './village.js?v=120'
+import {icon} from './icons.js?v=120'
+import {names,room,award} from './progress.js?v=120'
 
 const tally=obj=>V.resources.filter(k=>obj[k]).map(k=>'<span>'+icon(k)+obj[k]+'</span>').join('')
 const banner=(photo,kicker,main,extra='')=>'<div class="v-banner">'+icon(photo)+'<div><small>'+kicker+'</small><h3>'+main+'</h3>'+extra+'</div></div>'

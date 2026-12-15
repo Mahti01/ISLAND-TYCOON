@@ -1,6 +1,7 @@
-import {newSea,built,specialWork} from './coast.js?v=042'
-import {newTown,record,festival} from './village.js?v=042'
-// Island Tycoon 0.4 — persistent rules shared by the client and the tests.
+import {initial} from './union.js?v=120'
+import {newSea,built,specialWork} from './coast.js?v=120'
+import {newTown,record,festival} from './village.js?v=120'
+// Island Tycoon 1.2 — persistent rules shared by the client and the tests.
 export const saveKey='novix-island-01'
 export const names={wood:'Дерево',rock:'Камень',coin:'Монеты',tent:'Палатка',home:'Дом',mill:'Лесопилка',shop:'Торговец',crossing:'Мост',beacon:'Маяк'}
 export const sites={
@@ -17,8 +18,8 @@ export const story=[
  ['tools','Мастерская','На заработанные монеты улучши топор и кирку у торговца. Заказы и продажа лишних материалов приносят монеты.'],
  ['plans','Три чертежа','Вода унесла сундуки мастера. Ищи их возле водопада, на восточном склоне и в южной роще. Золотая метка ведёт к ближайшему сундуку.'],
  ['home','Первый дом','Построй дом на месте палатки. Приноси материалы по частям. После каждого этапа постройка будет меняться.'],
- ['freight','Дела порта','Выполни четыре обычных заказа у торговца, включая первый. Заказ приносит больше монет, чем простая продажа.'],
- ['mill','Лесопилка','Построй лесопилку на востоке острова. Пока ты играешь, рабочие будут заготавливать древесину.'],
+ ['freight','Дела порта','Закрой четыре заказа, включая первый. Вместо нового заказа можно сдать торговцу овощной набор с фермы.'],
+ ['mill','Лесопилка','Построй лесопилку на востоке острова. Здесь делают тару для экспорта. После запуска откроется гараж.'],
  ['crossing','Южный мост','Отремонтируй мост у южного пляжа. На другом берегу тебя ждут богатые залежи камня и густые рощи.'],
  ['beacon','Огонь на мысе','Перейди по мосту и восстанови сигнальную башню на Южном мысе. Её огонь поможет кораблям найти бухту.'],
  ['free','Огни архипелага','Маяк снова горит! Суда заходят в бухту. Торговец платит на 20% больше за обычную продажу. Продолжай выполнять заказы, улучшать навыки и собирать печати капитана.']
@@ -42,7 +43,7 @@ export const skills={
 export const upgrades={tool:[60,180,420,950,1800],bag:[45,130,320,680,1400]}
 export const keys=['wood','rock','coin']
 export function fresh(){
- return {version:4,sea:newSea(),town:newTown(),wood:0,rock:0,coin:0,xp:0,home:false,mill:false,tent:false,intro:false,
+ return {version:4,union:initial(),sea:newSea(),town:newTown(),wood:0,rock:0,coin:0,xp:0,home:false,mill:false,tent:false,intro:false,
  crossing:false,beacon:false,plans:[],orders:0,stamps:0,day:'',paid:{},stages:{},perks:{},
  tool:0,bag:0,x:0,z:4,yaw:0,first:false,gathered:{},sound:true,quality:'auto',milled:0,lag:0}
 }
@@ -151,10 +152,25 @@ export function permitted(s,k,day=dayCode()){
  return k===current(s)&&Boolean(sites[k])
 }
 // All on-site transactions are atomic. A stale button cannot pay for the next stage.
-export function deliver(s,k,stage,day=dayCode()){
- if(!permitted(s,k,day))return null
+export function supplies(s,k){
+ if(!sites[k]||!s.union.sales||!permitted(s,k))return null
  const job=request(s,k)
- if(!job||job.stage!==stage||!job.canGive)return null
+ if(!job)return null
+ const wood=job.due.wood-job.offer.wood,rock=job.due.rock-job.offer.rock
+ const fee=wood*4+rock*6
+ return fee?{wood,rock,fee,total:fee+job.due.coin}:null
+}
+export function deliver(s,k,stage,day=dayCode(),order=false){
+ if(!permitted(s,k,day))return null
+ let job=request(s,k)
+ if(!job||job.stage!==stage)return null
+ if(order){
+  const q=supplies(s,k)
+  if(!q||s.coin<q.total)return null
+  s.coin-=q.fee;s.wood+=q.wood;s.rock+=q.rock
+  job=request(s,k)
+ }
+ if(!job.canGive)return null
  s.paid[k]??={}
  for(let n of keys){
   s[n]-=job.offer[n];s.paid[k][n]=(s.paid[k][n]||0)+job.offer[n]

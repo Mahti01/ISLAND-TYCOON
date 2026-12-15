@@ -346,3 +346,40 @@ h2{font-size:25px;margin:0;color:var(--gold)}
 #start span{letter-spacing:.065em}
 @media(max-height:550px){#quest .goalFill{padding-bottom:0}.goalFill::after{display:none}}
 @media(max-width:370px){#near button svg{display:none}}
+
+/* Union logbook */
+#union{border-radius:24px;padding:7px 14px;gap:7px;background:linear-gradient(150deg,#148478,#114355);border-color:#f6d485;color:#fff4ca;font-size:15px}
+#union svg{width:24px;height:24px}
+#left{gap:11px}
+#content .interior{display:block;width:100%;height:auto;border-radius:15px}
+#content .badge{background:#0e3044;color:#a6e5f1;border-radius:50%;width:35px;height:35px;display:grid;place-items:center;flex:none}
+#content .badge.won{background:#147e6b;color:white}
+#content .missing{color:#ffcb98}
+#content .primary small{color:#5a411f}
+#content .primary .ready{color:#15494b}
+#content .skill small{margin-top:3px;line-height:1.39}
+#content button:disabled:has(.skill){opacity:.83;background:#092d4080}
+.cargo{display:flex;flex-wrap:wrap;gap:6px}
+.cargo span{padding:6px 9px;border-radius:12px;background:#0823338c;font-size:14px}
+.cargo b,.cave-count{color:#ffda76}
+#content .route{background:#0e3144;padding:9px 13px;border-radius:10px;border-left:3px solid #65dfc8}
+#content .route small{display:block;text-align:left}
+.maze{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:3px;background:#081925;border:5px solid #081925;border-radius:12px;max-width:100%;width:min(360px,55dvh);justify-self:center}
+#content .maze button{background:#43697a;min-height:0;aspect-ratio:1;padding:1px;justify-content:center;box-shadow:none;border-radius:18%;font-size:19px;color:#ffdd7d;opacity:1;min-width:0}
+#content .maze .wall{background:linear-gradient(145deg,#244153,#142637);box-shadow:inset 0 3px #3a5263}
+#content .maze .step{box-shadow:inset 0 0 0 2px #76eed2;background:#187a78}
+#content .maze .step:empty:after{content:'';border-radius:100%;background:#afffea;width:7px;height:7px}
+#content .maze .dark{background:#0b1f2c}
+#content .maze svg{width:95%;height:95%}
+.cave-count{text-align:center}
+@media(max-width:700px){#union{font-size:13px;padding:5px 11px}#union svg{width:19px;height:19px}#left{gap:7px}}
+@media(max-height:550px) and (orientation:landscape){
+ #union{position:absolute;top:104px;left:168px;font-size:12px;padding:5px 9px}
+ #mail{position:absolute;left:168px;top:62px}
+ .maze{width:min(295px,67dvh)}
+}
+
+.seedRow{display:grid;grid-template-columns:16px repeat(3,minmax(0,1fr));align-items:center;gap:5px;color:#ffdd7d}
+#content .seedRow button{flex-direction:column;justify-content:center;gap:2px;color:white;font-size:clamp(11px,3.55vw,15px);padding:8px 0;background:#115664}
+#content .seedRow small{color:#a7e8d9}
+#content .maze button{overflow:hidden;font-size:clamp(12px,4.4vw,19px)}
