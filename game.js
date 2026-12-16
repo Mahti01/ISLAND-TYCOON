@@ -1,3 +1,4 @@
+import {prologue,lesson} from './arrival.js?v=121'
 import * as U from './union.js?v=120'
 import {panel as journeyPanel} from './union-ui.js?v=120'
 import {offshore,buildDestinations,vehicles} from './union-world.js?v=120'
@@ -19,7 +20,9 @@ import {explorer} from './hero.js?v=120'
 const $=s=>document.querySelector(s), set=(id,fn)=>$(id).onclick=fn
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const canvas=$('#screen'),scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,220)
-let state=fresh(),canSave=true,jobActive=null,scenery,lastDay=dayCode(),panoramaUntil=0
+const newAdventure=()=>({...fresh(),arrival:1})
+const touch=!!window.matchMedia?.('(pointer:coarse)').matches
+let state=newAdventure(),canSave=true,jobActive=null,scenery,lastDay=dayCode(),panoramaUntil=0
 try{
  const raw=localStorage.getItem(key)
  if(raw){
@@ -140,10 +143,35 @@ function journeyHere(k){
  if(k==='port')return nearSite('shop')
  return dist(q,player.position)<(k==='town'?4.45:3.64)
 }
+function coaching(){
+ if(!state.lesson||state.union.pin||state.sea.pin||state.town.track||onSea())return null
+ return lesson(state,touch)
+}
+let focus=null
+function lessonTarget(){
+ const step=coaching()?.[0]
+ if(!step)return null
+ if(step==='shop')return shop
+ if(step==='site')return site
+ if(step!=='rock'&&step!=='wood')return null
+ const fits=o=>o.g.visible&&(step==='rock'?o.type==='rock':['tree','palm','log'].includes(o.type))
+ if(focus&&fits(focus)&&dist(focus,player.position)<7)return focus
+ let best=Infinity
+ focus=null
+ for(const o of resources){
+  if(!fits(o)||o.z>36||o.x>44)continue
+  const d=dist(o,player.position)
+  if(d<best){best=d;focus=o}
+ }
+ return focus
+}
 function questPanel(){
+ if(coaching())return 'training'
  return state.union.pin?'journey-'+state.union.pin:state.sea.pin||(townGoal()?'town':'quest')
 }
 function waypoint(){
+ const goal=lessonTarget()
+ if(goal)return goal
  if(state.union.pin)return U.points[state.union.pin]
  if(state.sea.pin)return C.locations[state.sea.pin]
  if(townGoal())return V.square
@@ -209,6 +237,11 @@ function updateHUD(){
   $('#quest').innerHTML='<div class="qnumber">Архипелаг</div><strong>'+icon(q.icon)+q.title+'</strong><span>Открыть подробности</span>'
   $('#quest').setAttribute('aria-label',q.title)
  }
+ const hint=coaching()
+ if(hint){
+  $('#quest').innerHTML='<div class="qnumber">Обучение · '+({walk:1,look:2,wood:3,rock:4,site:5,shop:6})[hint[0]]+'/6</div><strong>'+icon(hint[3])+hint[1]+'</strong><span>'+hint[2]+'</span>'
+  $('#quest').setAttribute('aria-label','Обучение. '+hint[1]+'. '+hint[2])
+ }
  $('#mail').hidden=!state.orders
  $('#mail').innerHTML=icon('ship')+'Рейсы '+state.stamps+'/7'
  $('#mail').classList.toggle('available',dailyReady(state))
@@ -271,6 +304,10 @@ function nearest(){
    answer={kind:'journey-'+k,img:q.icon,text:q.title}
    if(tracked)break
   }
+ }
+ const goal=lessonTarget()
+ if(goal?.g&&(!answer||answer.kind==='item'||answer.kind==='tent'&&room(state))&&dist(p,goal)-goal.r<=2.42){
+  answer={kind:'item',o:goal,text:goal.type==='log'?'Взять брёвна':goal.type==='rock'?'Добыть камень':'Срубить дерево',img:bar[fitting(goal)][0]}
  }
  if(jobActive)answer={kind:'working',text:'Отменить',img:'close'}
  if(target?.kind===answer?.kind&&target?.o===answer?.o&&target?.i===answer?.i&&target?.text===answer?.text&&target!==undefined)return
@@ -514,7 +551,9 @@ function resetInput(){
  keys={};turn=stick=null;joystick.x=joystick.z=0;dx=dz=0
  $('#stick i').style.transform='none';taps.clear();pinch=0
 }
-function close(){modal='';$('#hud').inert=false;$('#veil').hidden=true;resetInput();save();updateHUD();nearest()}
+function close(){
+ if(modal==='arrival'&&state.arrival){delete state.arrival;state.lesson={}}
+ modal='';$('#hud').inert=false;$('#veil').hidden=true;resetInput();save();updateHUD();nearest()}
 function journeyPin(k){
  state.sea.pin='';state.union.pin=k
  close();drawMap()
@@ -561,6 +600,7 @@ function walkCave(x,y){
  save();open(modal)
 }
 
+let replayPage=1
 function open(id){
  modal=id;$('#hud').inert=true;resetInput();$('#veil').hidden=false
  let block=$('#content');block.replaceChildren();$('#panel').scrollTop=0
@@ -571,15 +611,55 @@ function open(id){
  let b=document.createElement('button');b.innerHTML=t;b.onclick=fn;b.disabled=disabled
  if(primary)b.className='primary';block.append(b)
  }
+ const heading=(sym,text)=>add('<div class="sectionLabel">'+icon(sym)+text+'</div>')
  const showItems=()=>add('<div class="items">'+inventory()+'</div>')
  const journey=k=>btn(icon(U.points[k].icon)+({mill:'Тара для экспорта',town:'Хартия и туры',room:'Обустройство и кухня',port:'Урожай и морская торговля',beacon:'Экскурсии'}[k]||'Архипелаг'),()=>open('journey-'+k))
  if(id==='union'||id==='atlas'||id==='recipes'||id.startsWith('journey-')){
   journeyPanel(id,{s:state,btn,title,heading:(sym,text)=>add('<div class="sectionLabel">'+icon(sym)+text+'</div>'),add,p,open,here:journeyHere,pin:journeyPin,commit:tradeAction,travel:travelTo,ride:rideCar,meters})
   return
  }
+ if(id==='arrival'){
+  const page=(state.arrival||replayPage)-1
+  title('После шторма')
+  add(prologue(page))
+  if(page<2)btn('Дальше →',()=>{
+   if(state.arrival){state.arrival++;save()}else replayPage++
+   open('arrival')
+  },true)
+  else btn(state.arrival?'Начать обучение':'К обучению',()=>state.arrival?close():open('training'),true)
+  if(state.arrival){
+   if(page<2)btn('Сразу к обучению',close)
+   btn('Играть без подсказок',()=>{delete state.arrival;close()})
+  }else btn('В игру',close)
+  return
+ }
+ if(id==='training'){
+  title('Первые шаги')
+  p('Твоя цель — зажечь маяк и снова связать три острова. Начни с лагеря и первого заказа.')
+  for(const [sym,name,hint] of [
+   ['hero','Движение и обзор',touch?'Слева двигай джойстик, справа веди пальцем по миру.':'Двигайся на WASD или стрелках. Для обзора зажми кнопку мыши и веди в сторону.'],
+   ['wood','6 дерева и 3 камня','Подойди к брёвнам, пальме или валуну. '+(touch?'Нажми жёлтую кнопку':'Нажми E')+' один раз и дождись конца сбора. Инструмент выбирается сам.'],
+   ['tent','Красный флаг','Поставь палатку. Если рюкзак заполнится, передай часть материалов у флага.'],
+   ['coin','Торговец','На причале под полосатым навесом прими первый заказ. Золотая метка на мини-карте указывает путь.'],
+   ['ship','Карта капитана','Открой «Архипелаг» и отметь грот, чтобы найти семена для фермы.']
+  ]){heading(sym,name);p(hint)}
+  if(!state.intro){
+   btn(state.lesson?'Продолжить обучение':'Включить обучение',()=>{
+    state.lesson??={};state.union.pin=state.sea.pin='';state.town.track=false;close()
+   },true)
+   if(state.lesson){
+    if(!state.lesson.look||!state.lesson.walk)btn('Перейти к сбору',()=>{state.lesson={walk:true,look:true};close()})
+    btn('Выключить обучение',()=>{delete state.lesson;close()})
+   }
+  }else btn('Открыть архипелаг',()=>open('union'),true)
+  btn('Управление',()=>open('help'))
+  return
+ }
  if(id=='pause'){
  title('Пауза')
  btn('Вернуться в игру',close,true)
+ btn(icon('ship')+'Предыстория · После шторма',()=>{replayPage=1;open('arrival')})
+ btn(icon('hero')+'Обучение · Первые шаги',()=>open('training'))
  btn(icon('ship')+'Союз трёх островов',()=>open('union'))
  btn('Рыбалка и стройки',()=>open('sea'))
  btn('Люди бухты · Поселение',()=>open('town'))
@@ -590,10 +670,10 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{state.union.ride=false;player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v1.2<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v1.2.1<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
  title('Новая игра');p('Твои постройки, ресурсы и улучшения на острове будут удалены.')
- btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=fresh();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap()})
+ btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=newAdventure();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap();open('arrival')})
  }else if(id=='help'){
  title('Управление')
  p('<strong>Телефон</strong><br>Слева двигай джойстик. Для бега отклони его до края. Веди пальцем по миру, чтобы осмотреться. Двумя пальцами меняй расстояние до героя.')
@@ -603,7 +683,6 @@ function open(id){
  btn('В игру',close,true)
 
  }
- const heading=(sym,text)=>add('<div class="sectionLabel">'+icon(sym)+text+'</div>')
  function orderCard(k){
   const job=request(state,k)
   if(!job)return
@@ -731,7 +810,12 @@ function open(id){
   if(!state.tent)p('«Сначала разбей лагерь у флага. Я придержу для тебя заказ на ремонт причала».')
   if(state.tent&&!state.intro){
    p('«Шторм погасил огонь на Южном мысе. Без него суда обходят бухту. Поможешь починить причал? Я заплачу за работу и отмечу на карте сундуки мастера».')
-   btn('Принять первый заказ',()=>{state.intro=true;replaceScenery();changed('Сундуки отмечены на карте',award(state,12));open('order')},true)
+   btn('Принять первый заказ',()=>{const trained=!!state.lesson;delete state.lesson;state.intro=true;replaceScenery();changed('Сундуки отмечены на карте',award(state,12));open('order')
+    if(trained){
+     title('Обучение пройдено!')
+     p('«Спасибо, моряк! Починим причал — сможем принять первый груз. А если пойдёшь к водопаду, загляни в грот. Капитан прятал там семена».')
+     btn('Отметить грот на карте',()=>journeyPin('grotto'))
+    }},true)
   }
   if(state.intro){
    btn(icon('quest')+(state.orders?'Заказ порта':'Первый заказ')+'<span>+'+request(state,'order').bonus+' мон.</span>',()=>open('order'),current(state)!=='tools')
@@ -899,10 +983,10 @@ function mark(){
  let q=waypoint(),r=dist(player.position,q),pin=$('#pin')
  if(q!==pinTarget){
   pinTarget=q
-  pin.innerHTML='<i>'+icon(q.icon|| (q===V.square?'town':q===shop?'coin':q===site?(state.tent?'home':'tent'):q===beacon?'beacon':q.name?'chest':'hammer'))+'</i><span></span>'
+  pin.innerHTML='<i>'+icon(q.icon|| (q.g?(q.type==='rock'?'rock':'wood'):q===V.square?'town':q===shop?'coin':q===site?(state.tent?'home':'tent'):q===beacon?'beacon':q.name?'chest':'hammer'))+'</i><span></span>'
  }
  v.set(q.x,floor(q.x,q.z)+(q===shop?3.7:q===beacon?6:3)+.12*sin(time*2.7),q.z).project(camera)
- pin.hidden=r<3.1||v.z>=1||v.z<=-1||Math.abs(v.x)>.92||v.y>.72||v.y<-.72
+ pin.hidden=r<(q.g?1.5:3.1)||v.z>=1||v.z<=-1||Math.abs(v.x)>.92||v.y>.72||v.y<-.72
  if(!pin.hidden){
   pin.style.left=(50+50*v.x)+'%';pin.style.top=(50-50*v.y)+'%'
   const t=meters(q);if(pin.lastChild.textContent!=t)pin.lastChild.textContent=t
@@ -1031,6 +1115,7 @@ canvas.onpointermove=e=>{
  if(taps.size>1){let l=gap();zoom=clamp(zoom+(pinch-l)*.017,3.4,8.5);pinch=l;return}
  if(e.pointerId===turn){
  let sens=(e.pointerType=='mouse'?.005:.007)
+ if(coaching()&&b.moved>20&&!state.lesson.look){state.lesson.look=true;updateHUD();save()}
  yaw-=x*sens;pitch=clamp(pitch+y*sens*.7,first?-1.27:-.32,1.18)
  }
 }
@@ -1100,6 +1185,10 @@ function move(dt){
  speed=mix(speed,clamp(velocity/5.86),k)
  let old=floor(p.x,p.z),base=floor(tx,tz)
  air=max(0,air+dt*vY+(air>0?old-base:0));vY=air>0?vY-dt*17.9:0
+ if(state.lesson&&!state.lesson.walk&&(x||z)&&coaching()){
+  state.lesson.distance=(state.lesson.distance||0)+hypot(p.x-tx,p.z-tz)
+  if(state.lesson.distance>=1.25){state.lesson.walk=true;updateHUD();save()}
+ }
  p.set(tx,base+air,tz)
  shade.position.set(tx,base+.048,tz)
  shade.rotation.order='ZXY'
@@ -1255,6 +1344,7 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 updateHUD();nearest();drawMap();returnToIsland()
+if(state.arrival)open('arrival')
 loop(performance.now())
 $('#start').hidden=true
 canvas.addEventListener('webglcontextrestored',()=>location.reload())

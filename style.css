@@ -383,3 +383,21 @@ h2{font-size:25px;margin:0;color:var(--gold)}
 #content .seedRow button{flex-direction:column;justify-content:center;gap:2px;color:white;font-size:clamp(11px,3.55vw,15px);padding:8px 0;background:#115664}
 #content .seedRow small{color:#a7e8d9}
 #content .maze button{overflow:hidden;font-size:clamp(12px,4.4vw,19px)}
+
+/* После шторма */
+#content .arrivalArt{width:100%;height:auto;display:block;border-radius:16px;box-shadow:0 3px 0 #071c2a66}
+#content .arrivalText{padding:4px 3px 6px}
+#content .arrivalText small{color:#8fe7de;font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:900}
+#content .arrivalText h3{margin:4px 0 7px;font-size:24px;color:#ffe18a}
+#content .arrivalText p{line-height:1.45}
+#content:has(.arrivalArt) button{justify-content:center;text-align:center}
+#content:has(.arrivalArt) button:last-child:not(.primary){background:none;box-shadow:none;color:#c3e3ed}
+#quest[aria-label^="Обучение"]{border-color:#ffdc76}
+#quest[aria-label^="Обучение"] span{line-height:1.25;font-weight:700}
+@media(max-height:540px) and (orientation:landscape){
+ #panel:has(.arrivalArt){width:min(720px,94vw)}
+ #content:has(.arrivalArt){grid-template-columns:42% 1fr;gap:7px 14px;align-items:center}
+ #content .arrivalText{grid-column:2;grid-row:1/5;align-self:start}
+ #content:has(.arrivalArt) button{grid-column:1;min-height:36px;padding:7px}
+ #content .arrivalArt{max-height:28dvh}
+}
