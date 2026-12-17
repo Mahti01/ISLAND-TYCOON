@@ -36,7 +36,7 @@ export function panel(id,ui){
  const {s,btn,title,heading,add,p,open,here,pin,commit,travel,ride,meters}=ui
  const u=s.union,f=u.flags,q=U.points,t=u.tour
  const [next,hint]=U.next(s)
- const go=k=>open(({sea:'sea',village:'town',story:'quest'})[k]||'journey-'+k)
+ const go=k=>open(({shore:'shore',sea:'sea',village:'town',story:'quest'})[k]||'journey-'+k)
  const back=()=>btn('К архипелагу',()=>open('union'))
  const banner=(pic,small,name,sub)=>add('<div class="v-banner">'+icon(pic)+'<div><small>'+small+'</small><h3>'+name+'</h3>'+sub+'</div></div>')
  const stock=()=>add('<div class="cargo">'+[...U.goods,'fish','coin'].filter(k=>U.count(s,k)||k==='coin').map(k=>'<span>'+U.names[k]+' <b>'+U.count(s,k)+'</b></span>').join('')+'</div>')
@@ -49,7 +49,8 @@ export function panel(id,ui){
  if(id==='union'){
   title('Архипелаг')
   const rows=U.chapters(s),n=rows.filter(a=>a[3]).length
-  banner('ship',U.rank(u)+' · '+n+'/8',f.union?'Хартия подписана':'Союз трёх островов','★ '+u.fame+' · Группы '+u.guests+' · Рейсы '+u.trades.reduce((a,b)=>a+b,0))
+  if(f.union)charter()
+  else banner('ship',U.rank(u)+' · '+n+'/8','Союз трёх островов','★ '+u.fame+' · Группы '+u.guests+' · Рейсы '+u.trades.reduce((a,b)=>a+b,0))
   if(!n)p('Верни жизнь в бухту и объедини три острова. Начни с поиска клада. Первую главу и ферму можно проходить параллельно.')
   btn(icon(q[next]?.icon||'map')+hint,()=>go(next),true)
   if(u.pin)btn('Убрать метку · '+q[u.pin].title,()=>pin(''))
@@ -132,7 +133,12 @@ export function panel(id,ui){
   if(u.cargo!==null)rideButton()
  }
  if(k==='depot')rideButton()
- if(k==='town'&&f.union)banner('beacon','Хартия подписана','Союз основан','Принимай гостей в семь разных дней для золотых парусов.')
+ if(k==='town'&&f.union)charter()
+ function charter(){
+  banner('beacon','Хартия подписана · 8 из 8','Союз основан!','После шторма маяк снова светит. Бухта, Коралловый риф и Остров туманов теперь вместе.')
+  add('<div class="cargo"><span>★ '+u.fame+'</span><span>Групп · '+u.guests+'</span><span>Рейсов · '+u.trades.reduce((a,b)=>a+b,0)+'</span></div>')
+  p('История завершена. Продолжай играть свободно. Фестиваль путешественников — по желанию.')
+ }
  const list=U.actions(s,k).sort((a,b)=>(b.id==='stamp')-(a.id==='stamp'))
  if(list.length)stock()
  for(const a of list){
