@@ -106,7 +106,7 @@ export function panel(id,ui){
  }
  if(k==='room'&&s.home)add(interior(u))
  if(f[k]&&U.mazes[k])banner('chest','Клад найден',k==='grotto'?'Семена капитана':'Звёздный атлас',k==='grotto'?'Теперь можно разбить ферму.':'Выставь атлас дома.')
- else if(hints[k])p(hints[k])
+ else if(hints[k]&&!(k==='town'&&f.union))p(hints[k])
  if(k==='grotto'&&f.grotto)btn('К ферме',()=>go('farm'))
  if(k==='hollow'&&f.hollow)btn('К витрине',()=>go('room'))
  if(locked)btn(locked==='sea'?'Открыть стройки побережья':'Открыть первую главу',()=>go(locked),true)
