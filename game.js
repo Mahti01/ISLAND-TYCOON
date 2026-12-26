@@ -1,7 +1,8 @@
+import {connect,rewardButton} from './platform.js'
 import {panelHeader,metrics,bill} from './panels.js?v=122'
 import {prologue,lesson} from './arrival.js?v=121'
-import * as U from './union.js?v=120'
-import {panel as journeyPanel} from './union-ui.js?v=122'
+import * as U from './union.js?v=123'
+import {panel as journeyPanel} from './union-ui.js?v=123'
 import {offshore,buildDestinations,vehicles} from './union-world.js?v=122'
 import {garden} from './scenery.js?v=120'
 import * as C from './coast.js?v=120'
@@ -76,15 +77,24 @@ function save(){
  state.x=player.position.x;state.z=player.position.z;state.yaw=yaw;state.first=first
  try{localStorage.setItem(key,JSON.stringify(state));canSave=true}catch{canSave=false}
 }
+const stops=new Set()
+function stopFor(reason,on){
+ if(on)stops.add(reason)
+ else stops.delete(reason)
+ document.body.inert=!!stops.size
+ if(stops.size){resetInput();audio?.suspend().catch(()=>{})}
+ else if(modal!=='pause'&&state.sound&&document.hasFocus())audio?.resume().catch(()=>{})
+}
+let sdk,watch,adMessage=''
 function tone(hz=580,duration=.13,wait=0){
- if(!state.sound||!audio)return
+ if(stops.size||modal==="pause"||!state.sound||!audio||!document.hasFocus())return
  const o=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+wait
  o.type='sine';o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*1.35,t+duration)
  gain.gain.setValueAtTime(.052,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
  o.connect(gain);gain.connect(audio.destination);o.start(t);o.stop(t+duration)
 }
 function enableAudio(){
- if(!state.sound)return
+ if(stops.size||modal==="pause"||!state.sound||!document.hasFocus())return
  try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
 }
 function notify(text,secs=2.2){
@@ -561,6 +571,7 @@ function resetInput(){
  $('#stick i').style.transform='none';taps.clear();pinch=0
 }
 function close(){
+ if(modal==='pause'&&!stops.size&&state.sound&&document.hasFocus())audio?.resume().catch(()=>{})
  if(modal==='arrival'&&state.arrival){delete state.arrival;state.lesson={}}
  modal='';$('#hud').inert=false;$('#veil').hidden=true;resetInput();save();updateHUD();nearest()}
 function journeyPin(k){
@@ -669,8 +680,13 @@ function open(id){
   return
  }
  if(id=='pause'){
+ audio?.suspend().catch(()=>{})
  title('Пауза')
  btn('Вернуться в игру',close,true)
+ if(watch){
+  btn('Смотреть рекламу · <strong>+30 монет</strong>',watch)
+  if(adMessage)p(adMessage)
+ }
  btn(icon('ship')+'Предыстория · После шторма',()=>{replayPage=1;open('arrival')})
  btn(icon('hero')+'Обучение · Первые шаги',()=>open('training'))
  btn(icon('ship')+'Союз трёх островов',()=>open('union'))
@@ -683,7 +699,7 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{state.union.ride=false;player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v1.2.2<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v1.2.3<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
  title('Новая игра');p('<strong>Прогресс будет удалён.</strong> Ты потеряешь постройки, ресурсы и улучшения на острове.')
  btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=newAdventure();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap();open('arrival')})
@@ -1050,6 +1066,7 @@ $('#endCast').innerHTML=icon('close')
 set('#action',act);set('#camera',view);set('#jump',jump)
 $('#veil').onclick=e=>{if(e.target==$('#veil'))close()}
 document.addEventListener('keydown',e=>{
+ if(stops.size)return
  if(panoramaUntil){endPanorama();return}
  if(e.ctrlKey||e.altKey||e.metaKey)return
  let k=e.code
@@ -1081,14 +1098,15 @@ document.addEventListener('keydown',e=>{
  if(/^Digit[1-5]$/.test(k))select(+k.slice(-1)-1)
 })
 document.addEventListener('keyup',e=>keys[e.code]=false)
-window.addEventListener('blur',()=>{resetInput();save()})
+window.addEventListener('blur',()=>{resetInput();audio?.suspend().catch(()=>{});save()})
+window.addEventListener('focus',()=>{if(!stops.size&&state.sound&&modal!=='pause')audio?.resume().catch(()=>{})})
 function sleep(){
  if(sleeping)return
- resetInput();save();sleeping=true
+ stopFor('hidden',true);save();sleeping=true
 }
 function returnToIsland(){
  const earnings=V.resume(state)
- sleeping=false;save()
+ sleeping=false;stopFor('hidden',document.hidden);save()
  if(keysList.some(k=>earnings[k])){
   if(modal&&['town','supply','vwork'].includes(modal))open(modal)
   notify('На складе '+items(earnings,true),4.4)
@@ -1334,7 +1352,7 @@ function step(dt){
 let lastClock=0,previous=performance.now(),pausedFrame=false
 function loop(now){
  const elapsed=(now-previous)/1000,dt=clamp(elapsed,.001,gl ? .1 : .24);previous=now
- if(!sleeping&&now-lastClock>1000&&['journey-farm','journey-port','union'].includes(modal)){
+ if(!stops.size&&!sleeping&&now-lastClock>1000&&['journey-farm','journey-port','union'].includes(modal)){
   lastClock=now
   let ready=false
   for(const clock of document.querySelectorAll('#content [data-until]')){
@@ -1347,7 +1365,7 @@ function loop(now){
    open(modal);$('#panel').scrollTop=scroll
   }
  }
- if(!sleeping&&(!modal||!pausedFrame)){
+ if(!stops.size&&!sleeping&&(!modal||!pausedFrame)){
  if(!modal){let left=dt;while(left>.00001){let t=min(left,1/40);step(t);left-=t}}
  worldData.animate(time);scenery.animate(time);nearest()
  if(time-lastRadar>.07){drawMap();lastRadar=time}
@@ -1360,9 +1378,14 @@ function loop(now){
  }
  requestAnimationFrame(loop)
 }
+sdk=await connect(on=>stopFor('platform',on))
+if(sdk?.adv)watch=rewardButton(sdk,on=>stopFor('video',on),
+ ()=>{state.coin+=30;save();updateHUD()},
+ ok=>{adMessage=ok?'Получено 30 монет':'Видео не завершено. Можно продолжать игру.';open('pause')})
 updateHUD();nearest();drawMap();returnToIsland()
 if(state.arrival)open('arrival')
 loop(performance.now())
 $('#start').hidden=true
+sdk?.features.LoadingAPI.ready()
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 

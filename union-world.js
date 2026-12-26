@@ -1,6 +1,6 @@
 import * as T from './lib/three.js'
 import {node,box,ball,cyl,stick,bake,ground,floor,coast,sin,cos,PI,TAU} from './island.js?v=120'
-import {points,partners} from './union.js?v=120'
+import {points,partners} from './union.js?v=123'
 import {explorer} from './hero.js?v=122'
 const oak=0xae6035,wood=0xe5964c,dark=0x613224,red=0xe74332,teal=0x008d9e,gold=0xffbc28,white=0xffefc6,iron=0x25445d
 

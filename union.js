@@ -63,6 +63,15 @@ export function chapters(s){
  ['Союз островов','Открой две колонии с разной специализацией. Проведи морскую экскурсию и подпиши хартию в ратуше.','town',!!f.union]
  ]
 }
+function shipmentHint(s,index){
+  const [name,items]=routes[index]
+  for(const [k,n] of Object.entries({crate:1,...items})){
+   const missing=n-count(s,k)
+   if(missing>0)return [k==='fish'?'shore':k==='crate'?'mill':'farm',
+    name+' · для погрузки не хватает: '+names[k]+' × '+missing+(k==='fish'?' · К пирсу':'')]
+  }
+  return ['farm','Погрузи на ферме · '+name]
+}
 export function next(s){
  const u=s.union,f=u.flags
  if(u.tour)return [u.tour.stops[u.tour.step]||'hotel',u.tour.step===2?'Заверши тур в отеле':'Приведи гостей к следующей остановке']
@@ -76,8 +85,7 @@ export function next(s){
  if(u.cargo!==null)return ['port','Доставь груз в порт на электрокаре']
  if(!f.delivery||!u.trades[0]||!u.trades[1]){
   if(!s.beacon)return ['story','Зажги маяк для международных рейсов']
-  if(!u.stock.crate)return ['mill','Изготовь тару для поставок']
-  return ['farm',u.trades[0]?'Приготовь сок и загрузи партию для ткачей':'Загрузи зерно и томаты для стеклодувов']
+  return shipmentHint(s,u.trades[0]?1:0)
  }
  if(!f.kitchen||(!f.bed&&built(s,'span')))return ['room','Обставь дом за счёт импорта']
  if(!built(s,'span'))return ['sea','Построй Восточный мост']
@@ -85,7 +93,7 @@ export function next(s){
  if(!f.display)return ['room','Выставь находки капитана']
  if(!built(s,'hut'))return ['sea','Открой рыбацкую хижину для обедов']
  if(s.town.stage<2)return ['village','Рынок нужен для снабжения отеля']
- if(!f.hotel&&(!u.stock.glass||!u.stock.silk))return [u.stock.crate?'farm':'mill','Закажи для отеля стекло и ткань']
+ if(!f.hotel&&(!u.stock.glass||!u.stock.silk))return shipmentHint(s,u.stock.glass?1:0)
  if(!f.hotel)return ['hotel','Открой отель «Прибой»']
  if(u.guests<3||u.fame<12||(!f.cruise&&u.partners.mist&&u.partners.coral)){
   if(!u.stock.juice)return ['farm','Выжми сок манго для гостей']
@@ -103,7 +111,7 @@ export function next(s){
  for(const k of partners)if(!u.partners[k])return [remote(s)===k?k:'quay','Основать поселение · '+points[k].title]
  if(!f.cruise)return ['hotel','Проведи тур для морских биологов']
  if(!f.union)return ['town','Подпиши хартию союза']
- return ['hotel','Принимай новые группы и собирай печати сезона']
+ return ['hotel','Свободная игра · Фестиваль по желанию']
 }
 export function remote(s){return s.z>39&&s.x>28?s.x<56?'coral':'mist':''}
 export const day=(now)=>{const d=new Date(now);return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}

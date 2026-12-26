@@ -1,4 +1,4 @@
-import {initial} from './union.js?v=120'
+import {initial} from './union.js?v=123'
 import {newSea,built,specialWork} from './coast.js?v=120'
 import {newTown,record,festival} from './village.js?v=120'
 // Island Tycoon 1.2 — persistent rules shared by the client and the tests.
