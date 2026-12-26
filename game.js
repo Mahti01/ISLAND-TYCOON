@@ -1,22 +1,23 @@
+import {panelHeader,metrics,bill} from './panels.js?v=122'
 import {prologue,lesson} from './arrival.js?v=121'
 import * as U from './union.js?v=120'
-import {panel as journeyPanel} from './union-ui.js?v=120'
-import {offshore,buildDestinations,vehicles} from './union-world.js?v=120'
+import {panel as journeyPanel} from './union-ui.js?v=122'
+import {offshore,buildDestinations,vehicles} from './union-world.js?v=122'
 import {garden} from './scenery.js?v=120'
 import * as C from './coast.js?v=120'
-import {coastMenu,net} from './coast-ui.js?v=120'
+import {coastMenu,net} from './coast-ui.js?v=122'
 import {coastLots,equipment} from './harbor.js?v=120'
 import {eastBridge,connectEast} from './island.js?v=120'
 import * as V from './village.js?v=120'
-import {villagers} from './villagers.js?v=120'
+import {villagers} from './villagers.js?v=122'
 import {activeLots} from './plaza.js?v=120'
-import {villagePanel,villageSummary} from './village-ui.js?v=120'
+import {villagePanel,villageSummary} from './village-ui.js?v=122'
 import {landmarks} from './landmarks.js?v=120'
 import {fresh,saveKey as key,upgradeSave,capacity,level,xpFloor,points,keys as keysList,names,sites,story,current,request,permitted,deliver,supplies,saleValue,sell,upgrades,buy,skills,train,voyages,dailyReady,dayCode,award,work,harvest,room,sawSeconds,production,speedFactor,saleBonus} from './progress.js?v=120'
 import * as T from './lib/three.js'
-import {icon} from './icons.js?v=120'
+import {icon} from './icons.js?v=122'
 import {world,site,crossing,beacon,plans,onBridge,shop,mill,ground,coast,trail,floor,pier,clamp,sin,cos,min,max,hypot,PI,TAU,mix,box} from './island.js?v=120'
-import {explorer} from './hero.js?v=120'
+import {explorer} from './hero.js?v=122'
 const $=s=>document.querySelector(s), set=(id,fn)=>$(id).onclick=fn
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const canvas=$('#screen'),scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,220)
@@ -48,7 +49,7 @@ sun.shadow.radius=2.4;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00032;
 scene.add(sun,sun.target,new T.HemisphereLight(0xcceaff,0xffdba8,1.72))
 const worldData=world(scene),{resources,obstacles}=worldData
 offshore(scene,obstacles)
-const drawCar=vehicles(scene)
+const transport=vehicles(scene)
 let destinations3D
 const animateGarden=garden(scene)
 const hero=explorer(scene),player=hero.root
@@ -336,6 +337,7 @@ function cancelWork(){
  }
 }
 function beginWork(o){
+ state.union.ride=false
  if(!C.specials.includes(o.type)&&!room(state))return open('bag')
  const meta=work(state,o)
  jobActive={o,...meta,elapsed:0,hit:0}
@@ -523,17 +525,24 @@ function waterView(){
  }
  camera.updateMatrixWorld()
 }
+function companionSpace(x,z,px,pz){
+ if(!pier(x,z)&&!onBridge(x,z)&&!eastBridge(x,z)&&coast(x,z)<.57)return false
+ if(Math.abs(floor(x,z)-floor(px,pz))>.45)return false
+ if(obstacles.some(o=>o.g?.visible!==false&&(x-o.x)**2+(z-o.z)**2<(o.r+.4)**2))return false
+ if(buildings.some(b=>Math.abs(x-b.x)<b.hx+.4&&Math.abs(z-b.z)<b.hz+.4))return false
+ return ![[site,'tent'],[mill,'mill'],[beacon,'beacon']].some(([q,k])=>(state[k]||state.stages[k])&&Math.abs(x-q.x)<2.78&&Math.abs(z-q.z)<2.47)
+}
 function displayWorld(dt){
  destinations3D.animate(Date.now())
  const driving=state.union.ride&&!onSea()&&!jobActive
- drawCar(state,player,time,onSea(),driving)
+
  animateGarden(time,player.position)
  gear.sail(state,time,trip);gear.showCast(castLine,time)
  if(!onSea()){
   follow(dt);mark()
-  if(driving)player.position.y+=.36
+  if(driving){hero.sit(time);player.rotation.copy(transport.car.rotation)}
   renderer.render(scene,camera)
-  if(driving)player.position.y-=.36
+  if(driving)player.rotation.set(0,player.rotation.y,0,'YXZ')
   return
  }
  updateCameraTrees(new Set())
@@ -562,7 +571,7 @@ function journeyPin(k){
 function rideCar(){
  if(!state.union.flags.cart)return
  state.union.ride=!state.union.ride
- if(state.union.ride){first=false;air=vY=0}
+ if(state.union.ride){first=false;air=vY=0;pitch=max(pitch,.29)}
  close();notify(state.union.ride?'Электрокар · управление как при ходьбе':'Ты вышел из электрокара')
 }
 function travelTo(k){
@@ -581,7 +590,7 @@ function tradeAction(k,id){
  const u=state.union
  if(u.pin===k)u.pin=''
  if(u.tour)u.pin=u.tour.stops[u.tour.step]||'hotel'
- else if(id.startsWith('load')){u.pin='port';first=false}
+ else if(id.startsWith('load')){u.pin='port';first=false;pitch=max(pitch,.29)}
  if(['farm','hotel','cart','press','sky','quay','inn','art','season'].includes(id)||id.startsWith('plant')||id.startsWith('reap'))refreshTown()
  tone(680)
  close();changed(result.label,result.levels)
@@ -604,12 +613,16 @@ let replayPage=1
 function open(id){
  modal=id;$('#hud').inert=true;resetInput();$('#veil').hidden=false
  let block=$('#content');block.replaceChildren();$('#panel').scrollTop=0
- const title=t=>$('#heading').textContent=t
+ $('#heading').innerHTML=panelHeader($('#panel'),id)
+ const title=t=>$('#panelTitle').textContent=t
  const add=(html)=>{let el=document.createElement('div');el.innerHTML=html;block.append(...el.childNodes)}
  const p=t=>add('<p>'+t+'</p>')
  function btn(t,fn,primary=false,disabled=false){
  let b=document.createElement('button');b.innerHTML=t;b.onclick=fn;b.disabled=disabled
- if(primary)b.className='primary';block.append(b)
+ b.className=primary?'primary':'option'
+ if(/^(Выбросить|Сбросить|Начать заново)/.test(t))b.className='destructive'
+ else if(!primary&&/^(Вернуться|В игру$|К (архипелагу|поселению|торговцу)|В рюкзак$|Рыбалка и стройки$)/.test(t))b.className='backLink'
+ block.append(b)
  }
  const heading=(sym,text)=>add('<div class="sectionLabel">'+icon(sym)+text+'</div>')
  const showItems=()=>add('<div class="items">'+inventory()+'</div>')
@@ -670,16 +683,17 @@ function open(id){
  if(gl)btn('Графика <strong>'+({auto:'Авто',low:'Экономная',high:'Высокая'})[state.quality]+'</strong>',()=>{state.quality=({auto:'high',high:'low',low:'auto'})[state.quality];resize();save();open(id)})
  btn('Вернуться на пляж',()=>{state.union.ride=false;player.position.set(0,floor(0,4),4);air=vY=0;yaw=0;pitch=.218;zoom=5.94;first=false;player.rotation.y=0;camY=camDist=null;close()})
  btn('Начать заново',()=>open('reset'))
- add('<small>Island Tycoon • Novix • v1.2.1<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
+ add('<small>Island Tycoon • Novix • v1.2.2<br>'+(canSave?'Прогресс сохраняется в этом браузере':'Автосохранение недоступно')+'</small>')
  }else if(id=='reset'){
- title('Новая игра');p('Твои постройки, ресурсы и улучшения на острове будут удалены.')
+ title('Новая игра');p('<strong>Прогресс будет удалён.</strong> Ты потеряешь постройки, ресурсы и улучшения на острове.')
  btn('Продолжить текущую игру',close,true);btn('Сбросить прогресс',()=>{state=newAdventure();particles.forEach(o=>scene.remove(o.m));particles=[];first=false;pitch=.218;zoom=5.94;yaw=0;tool=held=0;air=vY=0;camY=camDist=null;spawn();resize();close();drawMap();open('arrival')})
  }else if(id=='help'){
  title('Управление')
  p('<strong>Телефон</strong><br>Слева двигай джойстик. Для бега отклони его до края. Веди пальцем по миру, чтобы осмотреться. Двумя пальцами меняй расстояние до героя.')
  p('Жёлтая кнопка выполняет действие рядом с объектом. Кнопка со стрелкой отвечает за прыжок.')
  p('<strong>Компьютер</strong><br>WASD или стрелки — движение, Shift — бег, пробел — прыжок, E — действие. Вращай камеру с зажатой кнопкой мыши. Колёсико меняет расстояние.')
- p('V — сменить вид, B — рюкзак, M — карта, J — задание, P — навыки, N — поселение, F — рыбалка и стройки, Esc — пауза. Нажми действие один раз. Герой сам сделает серию ударов. Повторное нажатие или отход от цели отменяет добычу.')
+ add('<div class="keyGrid">'+[['V','Камера'],['B','Рюкзак'],['M','Карта'],['J','Задание'],['G','Архипелаг'],['P','Навыки'],['N','Поселение'],['F','Рыбалка'],['Esc','Пауза']].map(([key,label])=>'<span><kbd>'+key+'</kbd>'+label+'</span>').join('')+'</div>')
+ p('Нажми действие один раз. Герой сам сделает серию ударов. Повторное нажатие или отход от цели отменяет добычу.')
  btn('В игру',close,true)
 
  }
@@ -689,10 +703,7 @@ function open(id){
   const allowed=permitted(state,k),place=sites[k]?k:'shop',here=nearSite(place)
   heading(sites[k]?symbols[k]:'ship',job.name)
   if(sites[k]?.length>1)add('<div class="stageRail">'+sites[k].map((x,i)=>'<i class="'+(i<=job.stage?'filled':'')+'"></i>').join('')+'</div>')
-  add('<div class="ledger">'+keysList.filter(n=>job.total[n]).map(n=>{
-   const due=job.due[n],paid=job.total[n]-due
-   return '<div>'+icon(n)+names[n]+'<span class="'+(!due?'ready':'')+'">'+paid+' / '+job.total[n]+'</span><b>'+(due?'Есть '+state[n]:'Готово')+'</b></div>'
-  }).join('')+'</div>')
+  add(bill(keysList.filter(n=>job.total[n]),job.due,job.total,n=>state[n],names))
   add('<div class="reward">Награда <strong>+'+job.xp+' опыта</strong>'+(job.bonus?'<strong>+'+job.bonus+' мон.</strong>':'')+'</div>')
   if(!allowed){p('Сначала выполни задание «'+story.find(x=>x[0]===current(state))[1]+'».');return}
   if(!here){
@@ -751,7 +762,7 @@ function open(id){
  }else if(id==='chapter'){
   title('Дневник острова')
   const idx=story.findIndex(x=>x[0]===current(state))
-  p('Огни архипелага · '+idx+' из 10')
+  add(metrics(['Задания',idx+' / 10'],['Глава','Огни архипелага']))
   add('<ol class="chapters">'+story.slice(0,10).map(([k,t],i)=>'<li class="'+(i<idx?'complete':i===idx?'active':'')+'"><i>'+(i<idx?'✓':i+1)+'</i>'+icon(symbols[k])+t+'</li>').join('')+'</ol>')
   btn('Текущее задание',()=>open('quest'),true)
   btn('Развитие поселения',()=>open('town'))
@@ -780,7 +791,7 @@ function open(id){
   for(let k of ['wood','rock'])if(state[k]>0)btn('Выбросить 1 ед. '+(k=='wood'?'дерева':'камня')+icon(k),()=>{state[k]--;save();updateHUD();open(id)})
  }else if(id==='skills'){
   title('Навыки героя')
-  p('Уровень '+level(state)+' из 50 • Свободные очки <strong>'+points(state)+'</strong>')
+  add(metrics(['Уровень',level(state)+' / 50'],['Свободные очки',points(state)]))
   p('За каждый уровень ты получаешь 1 очко навыков и 10 монет.')
   for(const [k,[label,info,img]] of Object.entries(skills)){
    const n=state.perks[k]||0
@@ -805,8 +816,8 @@ function open(id){
   else btn('На карте',()=>open('map'))
  }else if(id==='shop'){
   title('Торговец')
+  add(metrics(['Кошелёк',state.coin+' мон.'],['Заказы',state.orders],['Надбавка','+'+saleBonus(state)+'%']))
   journey('port')
-  showItems()
   if(!state.tent)p('«Сначала разбей лагерь у флага. Я придержу для тебя заказ на ремонт причала».')
   if(state.tent&&!state.intro){
    p('«Шторм погасил огонь на Южном мысе. Без него суда обходят бухту. Поможешь починить причал? Я заплачу за работу и отмечу на карте сундуки мастера».')
@@ -818,9 +829,12 @@ function open(id){
     }},true)
   }
   if(state.intro){
+   heading('quest','Дела порта')
    btn(icon('quest')+(state.orders?'Заказ порта':'Первый заказ')+'<span>+'+request(state,'order').bonus+' мон.</span>',()=>open('order'),current(state)!=='tools')
    if(state.orders)btn(icon('ship')+'Рейсы капитана <strong>'+state.stamps+'/7</strong>',()=>open('daily'))
   }
+  heading('bag','Обмен и снаряжение')
+  showItems()
   btn(icon('axe')+'Улучшения',()=>open('upgrades'),current(state)==='tools')
   if(state.sea.fish)btn(icon('fish')+'Продать рыбу · '+state.sea.fish+' шт. <strong>+'+(state.sea.fish*8)+' мон.</strong>',()=>{
    if(!nearSite('shop'))return
@@ -834,10 +848,10 @@ function open(id){
    btn(icon(k)+'Продать 1 <strong>+'+saleValue(state,w,r)+' мон.</strong>',()=>trade(w,r),false,!state[k])
   }
   const value=saleValue(state,state.wood,state.rock)
-  btn('Дерево и камень за '+value+' мон.',()=>trade(state.wood,state.rock),false,!value)
+  btn('Продать всё дерево и камень <strong>+'+value+' мон.</strong>',()=>trade(state.wood,state.rock),false,!value)
  }else if(id==='order'){
   title('Заказ порта')
-  p('Выполнено заказов <strong>'+state.orders+'</strong>')
+  add(metrics(['Выполнено',state.orders],['Кошелёк',state.coin+' мон.']))
   orderCard('order')
   btn('Вернуться к торговцу',()=>open('shop'))
  }else if(id==='upgrades'){
@@ -1129,7 +1143,7 @@ function move(dt){
  const key=(a,b)=>keys[a]||keys[b]?1:0
  let x=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+joystick.x,z=key('KeyS','ArrowDown')-key('KeyW','ArrowUp')+joystick.z
  let f=(state.union.ride?1.83:1)*speedFactor(state)*(keys.ShiftLeft||keys.ShiftRight||hypot(joystick.x,joystick.z)>.86?6.6:3.64)/max(1,hypot(x,z))
- let k=1-Math.exp(-dt*19)
+ let k=1-Math.exp(-dt*(state.union.ride?8:19))
  dx=mix(dx,(cos(yaw)*x+sin(yaw)*z)*f,k);dz=mix(dz,(-sin(yaw)*x+cos(yaw)*z)*f,k)
  let p=player.position,tx=p.x+dx*dt,tz=p.z+dz*dt
  if(!C.built(state,'span')&&tx>37.06&&tx<37.86&&Math.abs(tz-4.7)<1.86)tx=p.x<=37.46?37.06:37.86
@@ -1145,11 +1159,12 @@ function move(dt){
  if(!pier(tx,tz)&&pier(p.x,p.z)&&floor(p.x,p.z)-floor(tx,tz)>.7){tx=p.x;tz=p.z}
  for(let o of obstacles){
  if(o.g&&!o.g.visible)continue
- let r=o.r+.28,l=hypot(tx-o.x,tz-o.z)
+ let r=o.r+(state.union.ride?.97:.28),l=hypot(tx-o.x,tz-o.z)
  if(o.x==shop.x&&o.z==shop.z){
  const cx=cos(.62),sx=sin(.62),a=(tx-shop.x)*cx-(tz-shop.z)*sx,b=(tx-shop.x)*sx+(tz-shop.z)*cx
- if(Math.abs(a)<1.64&&Math.abs(b)<1.11){
- const u=1.64-Math.abs(a),v=1.11-Math.abs(b)
+ const pad=state.union.ride?.68:0
+ if(Math.abs(a)<1.64+pad&&Math.abs(b)<1.11+pad){
+ const u=1.64+pad-Math.abs(a),v=1.11+pad-Math.abs(b)
  if(u<v){tx+=Math.sign(a)*cx*u;tz-=Math.sign(a)*sx*u}
  else{tx+=Math.sign(b)*sx*v;tz+=Math.sign(b)*cx*v}
  }
@@ -1160,7 +1175,7 @@ function move(dt){
  }
  }
  for(const b of buildings){
-  const u=tx-b.x,w=tz-b.z,sx=b.hx+.22-Math.abs(u),sz=b.hz+.22-Math.abs(w)
+  const pad=state.union.ride?1.06:.22,u=tx-b.x,w=tz-b.z,sx=b.hx+pad-Math.abs(u),sz=b.hz+pad-Math.abs(w)
   if(sx>0&&sz>0){
    if(sx<sz)tx+=(Math.sign(u)||1)*sx
    else tz+=(Math.sign(w)||1)*sz
@@ -1168,17 +1183,18 @@ function move(dt){
  }
  for(let [n,q] of [['tent',site],['mill',mill],['beacon',beacon]])if(state[n]||state.stages[n]){
  let a=tx-q.x,b=tz-q.z
- if(Math.abs(a)<2.57&&Math.abs(b)<2.26){
- if(2.57-Math.abs(a)<2.26-Math.abs(b))tx=q.x+Math.sign(a)*2.57
- else tz=q.z+Math.sign(b)*2.26
+ const rx=state.union.ride?3.29:2.57,rz=state.union.ride?3.05:2.26
+ if(Math.abs(a)<rx&&Math.abs(b)<rz){
+ if(rx-Math.abs(a)<rz-Math.abs(b))tx=q.x+Math.sign(a)*rx
+ else tz=q.z+Math.sign(b)*rz
  }
  }
  if(!onBridge(tx,tz)&&!eastBridge(tx,tz)&&!pier(tx,tz)&&coast(tx,tz)<-.44){tx=p.x;tz=p.z}
  let velocity=hypot(tx-p.x,tz-p.z)/dt
  if(!x&&!z&&velocity<.02){dx=dz=0}
  if(velocity>.08&&!first&&!jobActive){
- let a=Math.atan2(-dx,-dz)-player.rotation.y
- player.rotation.y+=Math.atan2(sin(a),cos(a))*(1-Math.exp(-dt*16))
+ let a=Math.atan2(p.x-tx,p.z-tz)-player.rotation.y
+ player.rotation.y+=Math.atan2(sin(a),cos(a))*(1-Math.exp(-dt*(state.union.ride?9:16)))
  }
  if(first)player.rotation.y=yaw
  phase+=dt*(velocity*1.73+min(1,velocity)*2.58)
@@ -1196,7 +1212,7 @@ function move(dt){
  shade.rotation.y=0;shade.rotation.z=Math.atan((floor(tx+.14,tz)-floor(tx-.14,tz))/.28)
  shade.material.opacity=clamp(1.05-air*.48,.18,1)
  if(jobActive)doWork(dt);else actionTime=max(0,actionTime-dt)
- if(state.union.ride&&!jobActive)hero.update(time,phase,0,false,0,-1)
+ if(state.union.ride&&!jobActive)hero.sit(time)
  else hero.update(time,phase,speed,air>0,sin(actionTime/.44*PI),held)
 }
 function blocksView(o,x,y,z){
@@ -1278,9 +1294,9 @@ function follow(dt){
   return
  }
  endPanorama()
- let p=player.position,h=p.y+(first?1.58:1.855)
+ let p=player.position,h=p.y+(state.union.ride?(first?1.92:2.06):(first?1.58:1.855))
  camY=camY==null||Math.abs(camY-h)<.0001?h:mix(camY,h,1-Math.exp(-dt*16))
- let r=first?0:zoom*(camera.aspect<1?1.16:1),sx=sin(yaw)*cos(pitch),sz=cos(yaw)*cos(pitch),dy=sin(pitch)
+ let r=first?0:(zoom+(state.union.ride?1.05:0))*(camera.aspect<1?1.16:1),sx=sin(yaw)*cos(pitch),sz=cos(yaw)*cos(pitch),dy=sin(pitch)
  if(!first){
  for(let q=.38;q<r;q+=.22){
  let x=p.x+sx*q,z=p.z+sz*q,y=camY+dy*q
@@ -1313,6 +1329,7 @@ function step(dt){
  if(o.life<0){scene.remove(o.m);return false}return true
  })
  if(onSea())stepWater(dt);else move(dt)
+ transport.update(state,player,time,onSea(),state.union.ride&&!onSea()&&!jobActive,dt,companionSpace)
 }
 let lastClock=0,previous=performance.now(),pausedFrame=false
 function loop(now){

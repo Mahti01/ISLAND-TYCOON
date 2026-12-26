@@ -1,7 +1,7 @@
 import * as T from './lib/three.js'
 import {node,box,ball,cyl,stick,bake,ground,floor,coast,sin,cos,PI,TAU} from './island.js?v=120'
 import {points,partners} from './union.js?v=120'
-import {explorer} from './hero.js?v=120'
+import {explorer} from './hero.js?v=122'
 const oak=0xae6035,wood=0xe5964c,dark=0x613224,red=0xe74332,teal=0x008d9e,gold=0xffbc28,white=0xffefc6,iron=0x25445d
 
 export function offshore(scene,obstacles){
@@ -168,47 +168,120 @@ export function buildDestinations(scene,s){
   for(let {sprout} of plant){scene.remove(sprout);sprout.children[0].geometry.dispose()}
  }}
 }
-export function vehicles(scene){
- const car=node(scene),load=node(scene)
+import {escort} from './escort.js?v=122'
+function buggy(scene){
+ const car=node(scene),load=node(scene),wheels=[]
  const make=g=>{let m=bake(g);m.userData.dynamic=true;m.castShadow=false}
- box(car,teal,0,.25,0,1.22,.212,2.07)
- box(car,red,0,.57,-.89,1.22,.62,.365)
- box(car,iron,0,.29,-1.12,1.31,.109,.106)
- for(let k of [-1,1]){
-  ball(car,white,.409*k,.64,-1.094,.144,.139,.051)
-  box(car,teal,k*.567,.52,.62,.098,.37,.862)
-  for(let j of [-1,1]){
-   cyl(car,iron,k*.645,.246,j*.73,.268,.268,.216,10).rotation.z=PI/2
-   cyl(car,gold,k*.765,.246,j*.73,.125,.125,.041,10).rotation.z=PI/2
+ const paint=0x00a09b,rubber=0x192331,seat=0x91452a,trim=0xffce81
+ // Twin seats, recessed footwell, wraparound bumpers and a separate pickup bed.
+ box(car,rubber,0,.395,0,1.79,.16,3.16)
+ box(car,paint,0,.52,0,1.88,.15,3.14)
+ box(car,paint,0,.744,-1.15,1.91,.437,.902)
+ box(car,white,0,.987,-1.165,1.93,.079,.945)
+ box(car,paint,0,1.06,-.81,1.87,.136,.229)
+ box(car,iron,0,.767,-1.616,.848,.242,.077)
+ for(let i=-1;i<=1;i++)box(car,0x598093,0,.768+i*.061,-1.664,.7,.022,.021)
+ box(car,iron,0,.487,-1.68,1.97,.167,.18)
+ box(car,iron,0,.487,1.67,1.97,.167,.18)
+ box(car,teal,0,.742,1.057,1.88,.335,1.055)
+ box(car,wood,0,.93,1.06,1.77,.086,1.02)
+ box(car,paint,0,.928,1.579,1.915,.52,.109)
+ box(car,white,0,1.104,1.64,1.896,.075,.031)
+ box(car,iron,0,.853,1.65,.71,.207,.04)
+ box(car,trim,0,.857,1.676,.571,.116,.017)
+ for(const k of [-1,1]){
+  const x=k*.445
+  box(car,iron,x,.655,0,.727,.181,.49)
+  box(car,trim,x,.766,-.038,.78,.135,.625)
+  box(car,seat,x,.831,-.045,.755,.093,.611)
+  box(car,trim,x,1.119,.303,.782,.728,.162).rotation.x=.109
+  box(car,seat,x,1.13,.238,.731,.664,.146).rotation.x=.109
+  box(car,paint,.897*k,.683,-.065,.096,.226,1.195)
+  box(car,white,.897*k,.804,-.065,.109,.055,1.194)
+  box(car,paint,.9*k,.965,1.041,.117,.448,1.065)
+  box(car,white,.9*k,1.19,1.041,.135,.065,1.113)
+  box(car,rubber,k*.916,.999,1.65,.279,.263,.083)
+  box(car,0xff3d26,k*.916,1.03,1.698,.235,.127,.05)
+  box(car,gold,k*.916,.925,1.698,.222,.055,.05)
+  for(const [r,z,c] of [[.186,-1.62,iron],[.143,-1.68,0xfff6ba]])
+   cyl(car,c,.693*k,.8,z,r,r,.089,12).rotation.x=PI/2
+  stick(car,iron,[.88*k,1,-.82],[1.028*k,1.296,-.72],.034)
+  box(car,iron,1.028*k,1.321,-.72,.24,.161,.078)
+  box(car,0xb7e6eb,1.028*k,1.321,-.675,.191,.122,.025)
+  for(const j of [-1,1]){
+   const z=j*1.049
+   box(car,teal,k*.96,.78,z,.333,.129,.852)
+   const wheel=node(scene,k*.946,.36,z)
+   for(const [r,off,width,c] of [[.36,0,.279,rubber],[.235,.144,.046,white],[.168,.172,.051,iron],[.085,.211,.04,gold]])
+    cyl(wheel,c,k*off,0,0,r,r,width,16).rotation.z=PI/2
+   for(let b=0;b<5;b++){
+    const a=TAU*b/5
+    ball(wheel,white,.201*k,.132*cos(a),.132*sin(a),.026)
+   }
+   make(wheel);wheels.push(wheel)
   }
  }
- box(car,teal,0,.52,1,1.21,.37,.092)
- box(load,wood,0,.754,.648,.99,.757,.64)
- for(let i of [-1,1])box(load,0xffe6a7,i*.288,.754,.648,.083,.784,.685)
- make(car);make(load);car.add(load)
- const guest=explorer(scene,2)
+ stick(car,iron,[-.445,1,-.761],[-.445,1.298,-.447],.042)
+ const rim=node(car,-.445,1.298,-.447)
+ rim.rotation.x=-.58
+ for(let j=0;j<16;j++){
+  const point=i=>[.264*cos(i*PI/8),.264*sin(i*PI/8),0]
+  stick(rim,rubber,point(j),point(j+1),.027)
+  if(j%4===0)stick(rim,iron,[0,0,0],point(j),.021)
+ }
+ ball(rim,gold,0,0,0,.062)
+ box(load,oak,0,1.273,1.039,1.492,.602,.821)
+ for(let j=0;j<3;j++)box(load,wood,0,1.08+j*.19,1.039,1.511,.173,.846)
+ for(let k of [-1,1])box(load,trim,.49*k,1.28,1.039,.091,.636,.866)
+ make(load);make(car);car.add(load,...wheels)
+ return {car,load,wheels}
+}
+export function vehicles(scene){
+ const {car,load,wheels}=buggy(scene)
+ const guest=explorer(scene,2,true),walk=escort()
  guest.root.traverse(m=>{m.castShadow=false;m.userData.dynamic=true})
- const path=[]
- return (s,p,t,onSea,driving)=>{
-  const u=s.union
+ const shadow=node(scene)
+ const disk=cyl(shadow,0x52533e,0,0,0,.326,.326,.014,14)
+ disk.castShadow=false;disk.userData.dynamic=true
+ car.visible=guest.root.visible=shadow.visible=false
+ let lastX,lastZ,lastYaw,tilt=0,roll=0,steer=0
+ function update(s,p,t,atSea,driving,dt,clear){
+  const u=s.union,{x,z}=p.position,a=p.rotation.y
+  const rider=!!u.tour&&!atSea
+  guest.root.visible=rider
+  shadow.visible=rider&&!driving
   car.visible=driving
+  if(!rider||driving)walk.reset()
   if(driving){
-   car.position.copy(p.position);car.rotation.y=p.rotation.y
+   const dx=x-(lastX??x),dz=z-(lastZ??z),turn=a-(lastYaw??a)
+   const ease=1-Math.exp(-dt*12)
+   const height=(i,j)=>floor(x+i*cos(a)+j*sin(a),z-i*sin(a)+j*cos(a))
+   const grade=(u,v)=>Math.max(-.35,Math.min(.35,Math.atan2(u,v)))
+   tilt+=(grade(height(0,-1)-height(0,1),2)-tilt)*ease
+   roll+=(grade(height(.86,0)-height(-.86,0),1.72)-roll)*ease
+   steer+=(Math.max(-.39,Math.min(.39,Math.atan2(sin(turn),cos(turn))/Math.max(.001,dt)*.086))-steer)*ease
+   car.position.copy(p.position);car.rotation.set(tilt,a,roll,'YXZ')
+   for(const w of wheels){
+    w.rotation.order='YXZ'
+    w.rotation.y=w.position.z<0?steer:0
+    w.rotation.x+=(dx*sin(a)+dz*cos(a))/.36
+   }
+   lastX=x;lastZ=z;lastYaw=a
    load.visible=u.cargo!==null
+   if(rider){
+    guest.root.position.copy(car.position)
+    guest.root.quaternion.copy(car.quaternion)
+    guest.sit(t,true)
+   }
+  }else{
+   lastX=lastZ=lastYaw=undefined;tilt=roll=steer=0
+   if(!rider)return
+   const q=walk.advance(x,z,a,dt,clear),y=floor(q.x,q.z)
+   guest.root.position.set(q.x,y,q.z)
+   guest.root.rotation.set(0,q.angle,0)
+   shadow.position.set(q.x,y+.032,q.z)
+   guest.update(t,q.phase,q.speed,false,0,-1)
   }
-  guest.root.visible=false
-  if(!u.tour||onSea||driving){path.length=0;return}
-  const {x,z}=p.position,last=path.at(-1),d=last?Math.hypot(last.x-x,last.z-z):0
-  if(d>3)path.length=0
-  if(!path.length||d>.125)path.push({x,z})
-  if(path.length>15)path.shift()
-  const a=path[0],distance=Math.hypot(x-a.x,z-a.z)
-  if(distance<.88)return
-  const bx=a.x+(a.z-z)*.98/distance,bz=a.z+(x-a.x)*.98/distance
-  const side=coast(bx,bz)>1.2&&Math.abs(floor(bx,bz)-floor(a.x,a.z))<.55
-  guest.root.visible=true
-  guest.root.position.set(side?bx:a.x,side?floor(bx,bz):floor(a.x,a.z),side?bz:a.z)
-  guest.root.rotation.y=Math.atan2(a.x-x,a.z-z)
-  guest.update(t,t*9,Math.min(1,d*6),false,0,-1)
  }
+ return {update,car,guest,load,wheels,shadow}
 }

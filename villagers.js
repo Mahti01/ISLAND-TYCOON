@@ -1,4 +1,4 @@
-import {explorer} from './hero.js?v=120'
+import {explorer} from './hero.js?v=122'
 import {floor,clamp,sin,cos,PI} from './island.js?v=120'
 import {crew,limit} from './village.js?v=120'
 

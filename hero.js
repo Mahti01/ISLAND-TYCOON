@@ -1,6 +1,6 @@
 import {abs,node,box,ball,cyl,stick,bake,sin,cos,PI,mix} from './island.js?v=120'
 // Rig faces local -Z. Independent shins and forearms give each stride a planted phase.
-export function explorer(scene,npc=-1){
+export function explorer(scene,npc=-1,tourist=false){
  let root=node(scene),hip=node(root,0,.68,0),body=node(hip),head=node(body,0,.69,-.036)
  let skin=0xf5a163,cloth=0x00a5a9,navy=0x20344b,leather=0x693720,hair=0x49271e,red=0xe13722
  const villager=npc>=0
@@ -11,7 +11,8 @@ export function explorer(scene,npc=-1){
   red=[0xffbd30,0x52e0da,0xffd469][npc]
   root.scale.setScalar([.96,.89,.93][npc])
  }
- let torso=node(body)
+ if(tourist){cloth=0x2488b6;red=0xff754b}
+ let torso=node(body),pack
  cyl(torso,cloth,0,.313,0,.295,.25,.546,10).scale.z*=.74
  cyl(torso,navy,0,.024,0,.245,.232,.17).scale.z*=.8
  cyl(torso,leather,0,.095,0,.26,.26,.086).scale.z*=.8
@@ -24,8 +25,14 @@ export function explorer(scene,npc=-1){
   }
   box(torso,npc===2?0xffde8a:navy,0,.261,-.19,.31,.294,.041)
   box(torso,leather,0,.24,-.21,.179,.088,.024)
+  if(tourist){
+   box(torso,navy,0,.25,-.237,.325,.207,.104)
+   box(torso,0xc0e0df,0,.34,-.24,.317,.044,.11)
+   cyl(torso,0x93c8d8,0,.24,-.304,.083,.083,.058,10).rotation.x=PI/2
+   cyl(torso,0x183a56,0,.24,-.339,.06,.06,.023,10).rotation.x=PI/2
+  }
  }else{
- let back=node(torso,0,.335,.245)
+ let back=pack=node(body,0,.335,.245)
  box(back,0x793c1b,0,0,0,.484,.505,.218)
  box(back,0xe68b22,0,-.01,.028,.459,.465,.246)
  box(back,0xffbd36,0,.116,.107,.49,.19,.139)
@@ -43,6 +50,7 @@ export function explorer(scene,npc=-1){
  stick(back,0x65ded4,[k*.295,-.252,.091],[k*.307,-.252,.091],.068)
  }
  }
+ if(pack)bake(pack)
  cyl(torso,red,0,.594,0,.235,.284,.124).scale.z*=.964
  cyl(torso,villager?red:0xff5334,0,.65,0,.227,.259,.074)
  ball(torso,red,.21,.631,.211,.098,.079,.086)
@@ -73,7 +81,7 @@ export function explorer(scene,npc=-1){
   }else{
    cyl(head,0xffca64,0,.477,0,.588,.605,.085,14)
    cyl(head,0xfeb447,0,.628,0,.261,.356,.254,12)
-   cyl(head,0xe74a46,0,.554,0,.34,.373,.108,12)
+   cyl(head,tourist?0x008998:0xe74a46,0,.554,0,.34,.373,.108,12)
    ball(head,0xffefe3,.312,.561,-.172,.083)
    for(let k of [-1,1])ball(head,hair,.273,.117,.17,.106,.27,.15)
   }
@@ -142,7 +150,9 @@ export function explorer(scene,npc=-1){
   bake(rod);tip=node(rod,0,-.22,-2.96);rod.visible=false
  }
  function update(time,phase,speed,inAir,act,equip,wave=false){
- const stride=sin(phase),step=cos(phase),walking=speed
+ if(pack)pack.visible=true
+ hip.position.x=hip.position.z=0
+ const stride=sin(phase),step=cos(phase),walking=tourist?Math.sqrt(speed)*.88:speed
  hip.position.y=.69+(.018-.037*abs(stride))*walking+.008*sin(time*3)
  body.rotation.x=-walking*.19-.19*act
  body.rotation.y=.098*stride*walking+.27*act
@@ -172,5 +182,23 @@ export function explorer(scene,npc=-1){
  }
  tools.forEach((g,i)=>g.visible=equip==i)
  }
- return {root,update,tip}
+ // Bend the rig at the hips, knees and elbows. Coordinates are local to the chassis.
+ function sit(t,passenger=false){
+  if(pack)pack.visible=false
+  tools.forEach(g=>g.visible=false)
+  const scale=root.scale.x
+  hip.position.set((passenger?.445:-.445)/scale,.965/scale,0)
+  body.rotation.set(passenger?.065:-.065,0,0)
+  head.rotation.set(.035+.016*sin(t*2),passenger?.21*sin(t*1.6):.04*sin(t),0)
+  scarf.rotation.x=-.26
+  for(const {thigh,shin} of legs){
+   thigh.rotation.x=1.49
+   shin.rotation.x=-1.24
+  }
+  for(const {arm,fore,k} of arms){
+   arm.rotation.set(passenger?.23:.62,0,-k*.17)
+   fore.rotation.x=passenger?.54:1.04
+  }
+ }
+ return {root,update,tip,sit}
 }

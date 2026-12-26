@@ -1,6 +1,7 @@
+import {metrics,bill} from './panels.js?v=122'
 import * as C from './coast.js?v=120'
 import {level,award} from './progress.js?v=120'
-import {icon} from './icons.js?v=120'
+import {icon} from './icons.js?v=122'
 
 const stock=a=>Object.entries(a).filter(([,v])=>v).map(([k,v])=>'<span>'+icon(k)+v+'</span>').join('')
 export function net(s){
@@ -45,7 +46,7 @@ export function coastMenu(id,ui){
    btn('Забросить удочку',()=>fish(k),true)
    if(boat)ferry()
   }else route(k)
-  p('Улов · '+a.fish+' шт. Торговец платит 8 монет за рыбу, а в готовой хижине дают 12.')
+  add(metrics(['Улов',a.fish+' шт.'],['Торговец','8 мон.'],['Хижина','12 мон.']))
   album()
   if(!east)btn(done('hut')?'К хижине':'Построить хижину',()=>open('hut'))
   back()
@@ -64,11 +65,14 @@ export function coastMenu(id,ui){
   const here=near(k)
   title(q.title)
   heading(q.icon,j?(proj.steps.length>1?'Этап '+(j.stage+1)+' из '+proj.steps.length+' · ':'')+j.name:'Построено')
-  p(proj.info)
+  if(k==='hut'){
+   add(metrics(['Улов',a.fish+' шт.'],['Цена рыбы','12 мон.'],['Подсечка','2,3 с']))
+   p(j?'После постройки получишь <strong>ещё одну рыбу</strong> за улов. Здесь за неё заплатят на 4 монеты больше, чем в порту.':'С каждого заброса с уловом ты получаешь <strong>на одну рыбу больше</strong>. Часть улова можно закоптить для гостей.')
+  }else p(proj.info)
   if(j){
-   add('<div class="ledger">'+j.keys.map(n=>'<div>'+icon(n)+C.materials[n]+'<span class="'+(!j.due[n]?'ready':'')+'">'+(j.cost[n]-j.due[n])+' / '+j.cost[n]+'</span><b>'+(j.due[n]?'Есть '+C.count(s,n):'Готово')+'</b></div>').join('')+'</div>')
+   add(bill(j.keys,j.due,j.cost,n=>C.count(s,n),C.materials))
    if(lock){
-    p(lock+'. Твой уровень · '+l+'.')
+    add('<div class="constraint"><b>'+lock+'</b> · Твой уровень '+l+'</div>')
     if(l>=proj.level)btn('К нужной постройке',()=>open(!done('span')?'span':'forge'))
    }else if(here){
     if(j.any)add('<div class="v-cost">Внести <div class="stock">'+stock(j.offer)+'</div></div>')
@@ -82,11 +86,11 @@ export function coastMenu(id,ui){
      changed(msg+(receipt.xp?' · +'+receipt.xp+' опыта':''),award(s,receipt.xp))
     },true,!j.any)
    }
-   p('Вноси материалы частями на месте стройки. Уже внесённое сохраняется.')
+   add('<small>Материалы можно приносить частями. Взносы сохраняются.</small>')
   }else if(here){
    if(k==='boat')ferry()
    if(k==='hut'){
-    btn('Продать улов за '+(a.fish*12)+' мон.',()=>{
+    btn(a.fish?'Продать улов за '+(a.fish*12)+' мон.':'Пока нет улова',()=>{
      if(!near('hut'))return
      const total=C.sellFish(s,true)
      if(total){tone();changed('+'+total+' монет');open(k)}
@@ -101,7 +105,7 @@ export function coastMenu(id,ui){
     },true,a.amber<3||a.ore<2||!a.cedar)
    }
    if(k==='mine'){
-    p('В вагонетке · '+a.output+' / 24')
+    add(metrics(['В вагонетке',a.output+' / 24'],['В запасе',a.ore]))
     btn('Забрать медь · '+a.output,()=>{
      if(!near(k))return
      const amount=C.unload(s)

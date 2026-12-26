@@ -1,5 +1,6 @@
+import {bill} from './panels.js?v=122'
 import * as V from './village.js?v=120'
-import {icon} from './icons.js?v=120'
+import {icon} from './icons.js?v=122'
 import {names,room,award} from './progress.js?v=120'
 
 const tally=obj=>V.resources.filter(k=>obj[k]).map(k=>'<span>'+icon(k)+obj[k]+'</span>').join('')
@@ -118,7 +119,8 @@ export function villagePanel(id,ui){
   title('Стройка на площади')
   add(banner('hammer','Следующий уровень · '+(rank+1),job.name))
   p(job.reward)
-  add('<div class="ledger">'+V.resources.map(k=>'<div>'+icon(k)+names[k]+'<span>'+t.paid[k]+' / '+job.total[k]+'</span><b>'+(job.due[k]?'Ещё '+job.due[k]:'Готово')+'</b></div>').join('')+'</div>')
+  add(bill(V.resources.filter(k=>job.total[k]),job.due,job.total,k=>s[k]+t.stock[k],names,'Всего'))
+  add('<small>Всего — в рюкзаке и на складе поселения.</small>')
   if(here){
    const pocket=Object.fromEntries(V.resources.map(k=>[k,job.amount[k]-job.fromStock[k]]))
    if(tally(job.fromStock))add('<div class="v-cost">Со склада <div class="stock">'+tally(job.fromStock)+'</div></div>')

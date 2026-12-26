@@ -1,5 +1,6 @@
+import {metrics} from './panels.js?v=122'
 import * as U from './union.js?v=120'
-import {icon} from './icons.js?v=120'
+import {icon} from './icons.js?v=122'
 import {built} from './coast.js?v=120'
 
 const svg=(p)=>'<svg viewBox="0 0 320 147" class="interior" aria-label="Интерьер дома">'+p+'</svg>'
@@ -41,7 +42,7 @@ export function panel(id,ui){
  const banner=(pic,small,name,sub)=>add('<div class="v-banner">'+icon(pic)+'<div><small>'+small+'</small><h3>'+name+'</h3>'+sub+'</div></div>')
  const stock=()=>add('<div class="cargo">'+[...U.goods,'fish','coin'].filter(k=>U.count(s,k)||k==='coin').map(k=>'<span>'+U.names[k]+' <b>'+U.count(s,k)+'</b></span>').join('')+'</div>')
  const timer=end=>'<span data-until="'+end+'">'+U.remaining(end)+' с</span>'
- const rideButton=()=>{if(f.cart)btn(icon('ship')+(u.ride?'Сойти с электрокара':'Сесть в электрокар'),ride)}
+ const rideButton=()=>{if(f.cart)btn(icon('car')+(u.ride?'Выйти из электрокара':'Сесть в электрокар'),ride)}
  const passage=()=>{
   if(!U.ready(s))return
   for(const k of ['quay',...U.partners])if(!here(k))btn(icon('ship')+'Отплыть · '+q[k].title,()=>travel(k),true)
@@ -103,6 +104,9 @@ export function panel(id,ui){
   add('<div class="cave-count">Ключ и печати · '+a.found.length+' / '+total+(m[a.y][a.x]==='X'?' · Замок закрыт':'')+'</div>')
   back();return
  }
+ if(k==='hotel'&&f.hotel)add(metrics(['Рейтинг','★ '+u.fame],['Группы',u.guests],['Дни сезона',Math.min(7,u.days.length)+' / 7']))
+ if(k==='depot'&&f.cart)add(metrics(['Электрокар',u.ride?'В пути':'Готов'],['Места',u.tour?'2 / 2':'1 / 2'],['Кузов',u.cargo===null?'Пуст':'Загружен']))
+ if(k==='farm'&&f.farm)add(metrics(['Грядки',u.beds.filter(Boolean).length+' / 3'],['Созрело',u.beds.filter(b=>b&&!U.remaining(b.end)).length],['Продажи',u.sales]))
  if(k==='room'&&s.home)add(interior(u))
  if(f[k]&&U.mazes[k])banner('chest','Клад найден',k==='grotto'?'Семена капитана':'Звёздный атлас',k==='grotto'?'Теперь можно разбить ферму.':'Выставь атлас дома.')
  else if(hints[k])p(hints[k])
@@ -123,21 +127,24 @@ export function panel(id,ui){
   if((t.stops[t.step]||'hotel')!==k)btn('Дальше · '+q[t.stops[t.step]||'hotel'].title,()=>go(t.stops[t.step]||'hotel'),true)
  }
  if(k==='hotel'&&u.reviews.length){
-  p('★ '+u.fame+' · Группы '+u.guests+' · Дни сезона '+Math.min(7,u.days.length)+'/7')
+  heading('people','Последний отзыв')
   const last=u.reviews[0]
   p('«'+['Спасибо за прогулку!','Отличные впечатления!','Лучший отпуск на островах!'][last.stars-3]+'» '+U.visitors[last.i][0]+' · '+'★'.repeat(last.stars)+' · '+last.revenue+' мон.')
  }
  if(k==='port'){
-  for(const [i,[name,items,gain,delay]] of U.routes.entries())add('<div class="route"><b>'+name+' · '+delay+' с</b><small>'+U.format(items)+' → '+U.format(gain)+'</small></div>')
+  for(const [i,[name,items,gain,delay]] of U.routes.entries())add('<div class="route"><b>'+name+'</b><strong>'+delay+' с</strong><small>'+U.format(items)+'</small><span>Взамен · '+U.format(gain)+'</span></div>')
   if(u.cargo!==null)rideButton()
  }
  if(k==='depot')rideButton()
  if(k==='town'&&f.union)banner('beacon','Хартия подписана','Союз основан','Принимай гостей в семь разных дней для золотых парусов.')
  const list=U.actions(s,k).sort((a,b)=>(b.id==='stamp')-(a.id==='stamp'))
  if(list.length)stock()
+ if(k==='hotel'&&f.hotel&&!t)heading('people','Выбери группу')
+ if(k==='farm'&&f.farm)heading('cedar','Посев и сбор · по 5 единиц')
  for(const a of list){
+  if(a.id==='juice')heading('hammer','Переработка и экспорт')
   const disabled=!near||!!locked||a.lock||!U.enough(s,a.cost)
-  const needs=Object.entries(a.cost).map(([m,n])=>'<span class="'+(U.count(s,m)>=n?'ready':'missing')+'">'+U.names[m]+' '+U.count(s,m)+'/'+n+'</span>').join(' · ')
+  const needs=Object.entries(a.cost).map(([m,n])=>'<span class="'+(U.count(s,m)>=n?'ready':'missing')+'">'+U.names[m]+' '+U.count(s,m)+'/'+n+'</span>').join(' ')
   const gain=U.format(a.gain)
   if(a.id.startsWith('plant')){
    const i=+a.id[5]
@@ -147,8 +154,9 @@ export function panel(id,ui){
    continue
   }
   const end=a.id.startsWith('reap')?u.beds[+a.id[4]].end:a.id==='unload'?u.ship.end:0
-  const line=[a.note,needs,gain?'→ '+gain:'',end&&a.lock?timer(end):a.lock].filter(Boolean).join('<br>')
-  btn('<div class="skill"><b>'+a.label.replace(/^Грядка . · (?=П|М|Т)/,'')+'</b><small>'+line+'</small></div>',()=>commit(k,a.id),!disabled&&['stamp','ship','finish','union'].includes(a.id),!!disabled)
+  const reason=end&&a.lock?timer(end):a.lock
+  const line=(a.note||'')+(needs?'<span class="requirements">'+needs+'</span>':'')+(gain?'<span class="payout">Получишь · '+gain+'</span>':'')+(reason?'<span class="constraint">'+reason+'</span>':'')
+  btn('<div class="skill"><b>'+a.label.replace(/^Грядка . · (?=П|М|Т)/,'')+'</b><small>'+line+'</small></div>',()=>commit(k,a.id),!disabled&&['stamp','ship','finish','union','hotel','cart','farm','quay','sky','unload'].includes(a.id),!!disabled)
  }
  const original={port:'shop',room:'home',mill:'mill',beacon:'beacon',town:'town'}
  if(near&&(original[k]||old))btn(k==='port'?'К торговцу':'Управление · '+loc.title,()=>open(original[k]||k))
